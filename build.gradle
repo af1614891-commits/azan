@@ -2,7 +2,7 @@ plugins {
     id 'com.android.application'
 }
 
-def permanentKeystoreFile = layout.buildDirectory.file("signing/mawaqit_permanent.jks").get().asFile
+def permanentKeystoreFile = new File(rootDir, "mawaqit_permanent.jks")
 if (!permanentKeystoreFile.exists()) {
     permanentKeystoreFile.parentFile.mkdirs()
     String ksB64 =
@@ -56,8 +56,8 @@ android {
         applicationId "com.example.prayerwidget"
         minSdk 24
         targetSdk 34
-        versionCode 12
-        versionName "12.0-Pro"
+        versionCode 13
+        versionName "13.0-Pro"
     }
 
     signingConfigs {

@@ -297,7 +297,7 @@ public class MainActivity extends AppCompatActivity {
     private int extractUiVersion(String html) {
         if (html == null) return 0;
         try {
-            Matcher m = Pattern.compile("app-ui-version["']\s+content=["'](\d+)["']").matcher(html);
+            Matcher m = Pattern.compile("app-ui-version[^0-9]{1,20}([0-9]+)").matcher(html);
             if (m.find()) {
                 return Integer.parseInt(m.group(1));
             }
