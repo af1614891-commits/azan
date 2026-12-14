@@ -14,6 +14,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.SystemClock;
@@ -31,16 +32,21 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_REFRESH = "com.example.prayerwidget.ACTION_REFRESH";
     public static final String ACTION_TRIGGER_AZAN = "com.example.prayerwidget.ACTION_TRIGGER_AZAN";
     public static final String ACTION_STOP_AZAN = "com.example.prayerwidget.ACTION_STOP_AZAN";
+    public static final String ACTION_RESTORE_RINGER = "com.example.prayerwidget.ACTION_RESTORE_RINGER";
 
     public static final String PREFS_NAME = "PrayerWidgetPrefs";
     public static final String KEY_ONGOING_NOTIF = "ongoing_notif";
     public static final String KEY_AZAN_SOUND = "azan_sound_enabled";
+    public static final String KEY_AUTO_SILENT = "auto_silent_enabled";
+    public static final String KEY_PREV_RINGER = "prev_ringer_mode";
+    public static final String KEY_ASR_FACTOR = "asr_factor";
 
     private static final String CHANNEL_PERSISTENT = "azan_persistent_card";
     private static final String CHANNEL_ALERT = "azan_alert_call";
     private static final int NOTIFICATION_PERSISTENT_ID = 9001;
     private static final int NOTIFICATION_AZAN_ALERT_ID = 9002;
     private static final int ALARM_REQUEST_CODE = 7001;
+    private static final int RESTORE_RINGER_REQ_CODE = 7002;
 
     private static final String[] MADINAH_QASSAS_URLS = new String[]{
             "https://ia801406.us.archive.org/17/items/Azan-Madinah-Muhammad-Qassas/Azan-Madinah-Muhammad-Qassas.mp3",
@@ -69,6 +75,8 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
             refreshAllWidgets(context);
         } else if (ACTION_STOP_AZAN.equals(action)) {
             stopAzanAudio(context);
+        } else if (ACTION_RESTORE_RINGER.equals(action)) {
+            restoreRingerMode(context);
         } else if (ACTION_REFRESH.equals(action)
                 || Intent.ACTION_TIME_CHANGED.equals(action)
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(action)
@@ -76,6 +84,19 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
                 || Intent.ACTION_BOOT_COMPLETED.equals(action)) {
             refreshAllWidgets(context);
         }
+    }
+
+    public static PrayerCalculator.DayPrayers getTodayPrayersFromPrefs(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String city = prefs.getString("city", "بني سويف");
+        double lat = Double.longBitsToDouble(
+                prefs.getLong("lat", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LAT))
+        );
+        double lng = Double.longBitsToDouble(
+                prefs.getLong("lng", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LNG))
+        );
+        int asrFactor = prefs.getInt(KEY_ASR_FACTOR, 1);
+        return PrayerCalculator.calculateForToday(city, lat, lng, (double) asrFactor);
     }
 
     public static void refreshAllWidgets(Context context) {
@@ -91,16 +112,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
     }
 
     public static void updateSingleWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String city = prefs.getString("city", "بني سويف");
-        double lat = Double.longBitsToDouble(
-                prefs.getLong("lat", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LAT))
-        );
-        double lng = Double.longBitsToDouble(
-                prefs.getLong("lng", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LNG))
-        );
-
-        PrayerCalculator.DayPrayers prayers = PrayerCalculator.calculateForToday(city, lat, lng);
+        PrayerCalculator.DayPrayers prayers = getTodayPrayersFromPrefs(context);
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_prayer_times);
         views.setTextViewText(R.id.tv_city, "📍 " + prayers.cityName);
@@ -124,8 +136,8 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         for (int i = 0; i < colIds.length; i++) {
             boolean isNext = (i == prayers.nextPrayerIndex);
             views.setInt(colIds[i], "setBackgroundResource", isNext ? R.drawable.btn_refresh_bg : 0);
-            views.setTextColor(lblIds[i], isNext ? Color.parseColor("#FBBF24") : Color.parseColor("#C4B5FD"));
-            views.setTextColor(valIds[i], isNext ? Color.parseColor("#FBBF24") : Color.parseColor("#F8F5FF"));
+            views.setTextColor(lblIds[i], isNext ? Color.parseColor("#FBBF24") : Color.parseColor("#DDD6FE"));
+            views.setTextColor(valIds[i], isNext ? Color.parseColor("#FBBF24") : Color.parseColor("#FFFFFF"));
         }
 
         Intent openAppIntent = new Intent(context, MainActivity.class);
@@ -154,16 +166,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager == null) return;
 
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String city = prefs.getString("city", "بني سويف");
-        double lat = Double.longBitsToDouble(
-                prefs.getLong("lat", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LAT))
-        );
-        double lng = Double.longBitsToDouble(
-                prefs.getLong("lng", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LNG))
-        );
-
-        PrayerCalculator.DayPrayers prayers = PrayerCalculator.calculateForToday(city, lat, lng);
+        PrayerCalculator.DayPrayers prayers = getTodayPrayersFromPrefs(context);
         long triggerAtMillis = prayers.nextPrayerTimestampMillis;
         if (triggerAtMillis <= System.currentTimeMillis()) {
             triggerAtMillis = System.currentTimeMillis() + 60_000L;
@@ -194,10 +197,61 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
     public static void triggerAzanCall(Context context, String prayerName) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         boolean soundEnabled = prefs.getBoolean(KEY_AZAN_SOUND, true);
+        boolean autoSilent = prefs.getBoolean(KEY_AUTO_SILENT, false);
 
         showAzanAlertNotification(context, prayerName);
         if (soundEnabled) {
             playMadinahAzan(context);
+        }
+        if (autoSilent) {
+            activateAutoSilentForPrayer(context);
+        }
+    }
+
+    private static void activateAutoSilentForPrayer(Context context) {
+        try {
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null && !nm.isNotificationPolicyAccessGranted()) {
+                return;
+            }
+            int currentMode = am.getRingerMode();
+            if (currentMode != AudioManager.RINGER_MODE_SILENT) {
+                SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                prefs.edit().putInt(KEY_PREV_RINGER, currentMode).apply();
+                am.setRingerMode(AudioManager.RINGER_MODE_SILENT);
+
+                AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                if (alarmManager != null) {
+                    Intent restoreIntent = new Intent(context, PrayerWidgetProvider.class);
+                    restoreIntent.setAction(ACTION_RESTORE_RINGER);
+                    PendingIntent pi = PendingIntent.getBroadcast(
+                            context,
+                            RESTORE_RINGER_REQ_CODE,
+                            restoreIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    );
+                    long restoreAt = System.currentTimeMillis() + (20L * 60L * 1000L);
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, restoreAt, pi);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static void restoreRingerMode(Context context) {
+        try {
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null && !nm.isNotificationPolicyAccessGranted()) {
+                return;
+            }
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            int prevMode = prefs.getInt(KEY_PREV_RINGER, AudioManager.RINGER_MODE_NORMAL);
+            am.setRingerMode(prevMode);
+        } catch (Exception ignored) {
         }
     }
 
@@ -360,7 +414,6 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
             if (wavFile.exists() && wavFile.length() > 10000) return wavFile;
 
             int sampleRate = 22050;
-            // مقام الحجاز (مفتاح ري - D4): نغمات افتتاح أذان الحرم المدني
             double[] freqs = {293.66, 311.13, 369.99, 392.00, 440.00, 392.00, 369.99, 311.13, 293.66};
             double[] durs  = {0.65,   0.45,   0.55,   0.75,   1.10,   0.55,   0.55,   0.55,   1.25};
 
@@ -441,15 +494,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
             nm.createNotificationChannel(channel);
         }
 
-        String city = prefs.getString("city", "بني سويف");
-        double lat = Double.longBitsToDouble(
-                prefs.getLong("lat", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LAT))
-        );
-        double lng = Double.longBitsToDouble(
-                prefs.getLong("lng", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LNG))
-        );
-
-        PrayerCalculator.DayPrayers prayers = PrayerCalculator.calculateForToday(city, lat, lng);
+        PrayerCalculator.DayPrayers prayers = getTodayPrayersFromPrefs(context);
 
         String title = "📍 " + prayers.cityName + " • " + prayers.nextPrayerLabel;
         String compact = "الفجر " + prayers.fajr + " | الظهر " + prayers.dhuhr + " | العصر " + prayers.asr

@@ -3,6 +3,7 @@ package com.example.prayerwidget;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
@@ -10,9 +11,16 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.provider.Settings;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -32,10 +40,19 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends AppCompatActivity implements SensorEventListener {
 
     private static final int PERMISSIONS_REQ_CODE = 101;
     private WebView webView;
+
+    private SensorManager sensorManager;
+    private Sensor accelerometer;
+    private Sensor magnetometer;
+    private final float[] lastAccel = new float[3];
+    private final float[] lastMag = new float[3];
+    private boolean hasAccel = false;
+    private boolean hasMag = false;
+    private long lastCompassPushMillis = 0L;
 
     private final ActivityResultLauncher<Intent> audioPickerLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -52,6 +69,12 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+        if (sensorManager != null) {
+            accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+            magnetometer = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+        }
 
         requestNeededPermissions();
         PrayerWidgetProvider.refreshAllWidgets(this);
@@ -132,6 +155,56 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         PrayerWidgetProvider.refreshAllWidgets(this);
+        if (sensorManager != null) {
+            if (accelerometer != null) {
+                sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI);
+            }
+            if (magnetometer != null) {
+                sensorManager.registerListener(this, magnetometer, SensorManager.SENSOR_DELAY_UI);
+            }
+        }
+        if (webView != null) {
+            webView.evaluateJavascript("if(window.onNativeResumed) window.onNativeResumed();", null);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (sensorManager != null) {
+            sensorManager.unregisterListener(this);
+        }
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (event.sensor.getType() == Sensor.TYPE_ACCELEROMETER) {
+            System.arraycopy(event.values, 0, lastAccel, 0, 3);
+            hasAccel = true;
+        } else if (event.sensor.getType() == Sensor.TYPE_MAGNETIC_FIELD) {
+            System.arraycopy(event.values, 0, lastMag, 0, 3);
+            hasMag = true;
+        }
+        if (hasAccel && hasMag && webView != null) {
+            long now = System.currentTimeMillis();
+            if (now - lastCompassPushMillis < 90L) return;
+            lastCompassPushMillis = now;
+
+            float[] r = new float[9];
+            float[] i = new float[9];
+            if (SensorManager.getRotationMatrix(r, i, lastAccel, lastMag)) {
+                float[] orientation = new float[3];
+                SensorManager.getOrientation(r, orientation);
+                double azimuthDeg = Math.toDegrees(orientation[0]);
+                if (azimuthDeg < 0) azimuthDeg += 360.0;
+                final int heading = (int) Math.round(azimuthDeg) % 360;
+                webView.evaluateJavascript("if(window.onNativeCompass) window.onNativeCompass(" + heading + ");", null);
+            }
+        }
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
     }
 
     private class WidgetBridge {
@@ -154,6 +227,22 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public int getAsrMethod() {
+            SharedPreferences prefs = appContext.getSharedPreferences(
+                    PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+            return prefs.getInt(PrayerWidgetProvider.KEY_ASR_FACTOR, 1);
+        }
+
+        @JavascriptInterface
+        public void setAsrMethod(int factor) {
+            int safeFactor = (factor == 2) ? 2 : 1;
+            SharedPreferences prefs = appContext.getSharedPreferences(
+                    PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putInt(PrayerWidgetProvider.KEY_ASR_FACTOR, safeFactor).apply();
+            PrayerWidgetProvider.refreshAllWidgets(appContext);
+        }
+
+        @JavascriptInterface
         public void pinWidget() {
             runOnUiThread(() -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -171,7 +260,7 @@ public class MainActivity extends AppCompatActivity {
                         boolean ok = appWidgetManager.requestPinAppWidget(myProvider, null, successCallback);
                         if (!ok) {
                             Toast.makeText(MainActivity.this,
-                                    "اللانشر منع التثبيت المباشر؛ فعّل بطاقة شاشة القفل بالأسفل.",
+                                    "اللانشر منع التثبيت المباشر؛ فعّل بطاقة شاشة القفل من الإعدادات.",
                                     Toast.LENGTH_LONG).show();
                         }
                     } else {
@@ -265,6 +354,51 @@ public class MainActivity extends AppCompatActivity {
                 intent.setType("audio/*");
                 audioPickerLauncher.launch(intent);
             });
+        }
+
+        @JavascriptInterface
+        public boolean isAutoSilentEnabled() {
+            SharedPreferences prefs = appContext.getSharedPreferences(
+                    PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+            return prefs.getBoolean(PrayerWidgetProvider.KEY_AUTO_SILENT, false);
+        }
+
+        @JavascriptInterface
+        public void setAutoSilentEnabled(boolean enabled) {
+            runOnUiThread(() -> {
+                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                    if (nm != null && !nm.isNotificationPolicyAccessGranted()) {
+                        Toast.makeText(MainActivity.this,
+                                "امنح إذن عدم الإزعاج لتفعيل الصامت التلقائي وقت الصلاة",
+                                Toast.LENGTH_LONG).show();
+                        startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
+                        return;
+                    }
+                }
+                SharedPreferences prefs = appContext.getSharedPreferences(
+                        PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+                prefs.edit().putBoolean(PrayerWidgetProvider.KEY_AUTO_SILENT, enabled).apply();
+                Toast.makeText(MainActivity.this,
+                        enabled ? "تم تفعيل وضع الصامت التلقائي (20 دقيقة) عند الأذان"
+                                : "تم إيقاف وضع الصامت التلقائي",
+                        Toast.LENGTH_SHORT).show();
+            });
+        }
+
+        @JavascriptInterface
+        public void vibrateTick() {
+            try {
+                Vibrator v = (Vibrator) appContext.getSystemService(Context.VIBRATOR_SERVICE);
+                if (v != null && v.hasVibrator()) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        v.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE));
+                    } else {
+                        v.vibrate(25);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
         }
     }
 }

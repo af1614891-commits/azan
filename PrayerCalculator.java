@@ -20,7 +20,7 @@ public class PrayerCalculator {
         public final String ishaShort;
         public final String nextPrayerName;
         public final String nextPrayerLabel;
-        public final int nextPrayerIndex; // 0=Fajr, 1=Dhuhr, 2=Asr, 3=Maghrib, 4=Isha
+        public final int nextPrayerIndex;
         public final long nextPrayerTimestampMillis;
 
         public DayPrayers(String cityName,
@@ -50,13 +50,17 @@ public class PrayerCalculator {
     public static final double DEFAULT_LNG = 31.0994;
 
     public static DayPrayers calculateForToday(String cityName, double lat, double lng) {
+        return calculateForToday(cityName, lat, lng, 1.0);
+    }
+
+    public static DayPrayers calculateForToday(String cityName, double lat, double lng, double asrFactor) {
         Calendar now = Calendar.getInstance();
         int year = now.get(Calendar.YEAR);
         int month = now.get(Calendar.MONTH) + 1;
         int day = now.get(Calendar.DAY_OF_MONTH);
 
         double tz = TimeZone.getDefault().getOffset(now.getTimeInMillis()) / 3600000.0;
-        double[] times = computePrayerTimes(year, month, day, lat, lng, tz);
+        double[] times = computePrayerTimes(year, month, day, lat, lng, tz, asrFactor);
 
         String fajrStr = format12h(times[0], true);
         String dhuhrStr = format12h(times[2], true);
@@ -96,7 +100,7 @@ public class PrayerCalculator {
             int tMonth = tomorrow.get(Calendar.MONTH) + 1;
             int tDay = tomorrow.get(Calendar.DAY_OF_MONTH);
             double tTz = TimeZone.getDefault().getOffset(tomorrow.getTimeInMillis()) / 3600000.0;
-            double[] tTimes = computePrayerTimes(tYear, tMonth, tDay, lat, lng, tTz);
+            double[] tTimes = computePrayerTimes(tYear, tMonth, tDay, lat, lng, tTz, asrFactor);
             String tomorrowFajr = format12h(tTimes[0], true);
 
             nextIdx = 0;
@@ -130,7 +134,7 @@ public class PrayerCalculator {
     }
 
     private static double[] computePrayerTimes(int year, int month, int day,
-                                               double lat, double lng, double tz) {
+                                               double lat, double lng, double tz, double asrFactor) {
         double jd = julianDate(year, month, day) - lng / (15.0 * 24.0);
         double[] eq = sunPosition(jd);
         double eqTime = eq[0];
@@ -143,7 +147,7 @@ public class PrayerCalculator {
 
         double fajrDiff = sunAngleTime(fajrAngle, lat, decl);
         double sunriseDiff = sunAngleTime(0.833, lat, decl);
-        double asrDiff = asrTime(1.0, lat, decl);
+        double asrDiff = asrTime(asrFactor, lat, decl);
         double maghribDiff = sunAngleTime(0.833, lat, decl);
         double ishaDiff = sunAngleTime(ishaAngle, lat, decl);
 

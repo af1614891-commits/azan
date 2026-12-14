@@ -7,9 +7,9 @@
     android:gravity="center_vertical"
     android:orientation="vertical"
     android:paddingHorizontal="12dp"
-    android:paddingVertical="8dp">
+    android:paddingVertical="9dp">
 
-    <!-- الصف العلوي: المدينة + العداد التنازلي المباشر + زر التحديث -->
+    <!-- الشريط العلوي: اسم المدينة العريض + العد التنازلي الحي + زر التحديث -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -24,8 +24,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="📍 بني سويف"
-            android:textColor="#E9D5FF"
-            android:textSize="13sp"
+            android:textColor="#F3E8FF"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <Chronometer
@@ -35,10 +35,10 @@
             android:layout_marginHorizontal="6dp"
             android:background="@drawable/btn_refresh_bg"
             android:countDown="true"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="2dp"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="3dp"
             android:textColor="#FBBF24"
-            android:textSize="12sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
@@ -46,32 +46,32 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/btn_refresh_bg"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="2dp"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="3dp"
             android:text="↻"
             android:textColor="#FBBF24"
-            android:textSize="13sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- الصف الأوسط: الصلاة القادمة -->
+    <!-- شريط الصلاة القادمة العريض -->
     <TextView
         android:id="@+id/tv_next_prayer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="5dp"
         android:ellipsize="end"
         android:maxLines="1"
         android:text="الصلاة القادمة: الظهر — 11:52 ص"
         android:textColor="#FBBF24"
-        android:textSize="14sp"
+        android:textSize="16sp"
         android:textStyle="bold" />
 
-    <!-- الصف السفلي: شبكة الصلوات الخمس المتجاوبة -->
+    <!-- صف الصلوات الخمس: بطاقات عريضة مستقلة بأرقام وأسماء Bold -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="7dp"
         android:baselineAligned="false"
         android:gravity="center"
         android:orientation="horizontal">
@@ -80,26 +80,32 @@
             android:id="@+id/col_fajr"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="2dp"
             android:layout_weight="1"
+            android:background="#1E1538"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="3dp">
+            android:paddingVertical="5dp">
 
             <TextView
                 android:id="@+id/lbl_fajr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:text="الفجر"
-                android:textColor="#C4B5FD"
-                android:textSize="10sp" />
+                android:textColor="#DDD6FE"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/val_fajr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:maxLines="1"
                 android:text="05:12"
-                android:textColor="#F8F5FF"
-                android:textSize="11sp"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -107,26 +113,32 @@
             android:id="@+id/col_dhuhr"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="2dp"
             android:layout_weight="1"
+            android:background="#1E1538"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="3dp">
+            android:paddingVertical="5dp">
 
             <TextView
                 android:id="@+id/lbl_dhuhr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:text="الظهر"
-                android:textColor="#C4B5FD"
-                android:textSize="10sp" />
+                android:textColor="#DDD6FE"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/val_dhuhr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:maxLines="1"
                 android:text="11:52"
-                android:textColor="#F8F5FF"
-                android:textSize="11sp"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -134,26 +146,32 @@
             android:id="@+id/col_asr"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="2dp"
             android:layout_weight="1"
+            android:background="#1E1538"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="3dp">
+            android:paddingVertical="5dp">
 
             <TextView
                 android:id="@+id/lbl_asr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:text="العصر"
-                android:textColor="#C4B5FD"
-                android:textSize="10sp" />
+                android:textColor="#DDD6FE"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/val_asr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:maxLines="1"
                 android:text="02:42"
-                android:textColor="#F8F5FF"
-                android:textSize="11sp"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -161,26 +179,32 @@
             android:id="@+id/col_maghrib"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="2dp"
             android:layout_weight="1"
+            android:background="#1E1538"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="3dp">
+            android:paddingVertical="5dp">
 
             <TextView
                 android:id="@+id/lbl_maghrib"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:text="المغرب"
-                android:textColor="#C4B5FD"
-                android:textSize="10sp" />
+                android:textColor="#DDD6FE"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/val_maghrib"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:maxLines="1"
                 android:text="05:01"
-                android:textColor="#F8F5FF"
-                android:textSize="11sp"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -188,26 +212,32 @@
             android:id="@+id/col_isha"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="2dp"
             android:layout_weight="1"
+            android:background="#1E1538"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="3dp">
+            android:paddingVertical="5dp">
 
             <TextView
                 android:id="@+id/lbl_isha"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:text="العشاء"
-                android:textColor="#C4B5FD"
-                android:textSize="10sp" />
+                android:textColor="#DDD6FE"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/val_isha"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:maxLines="1"
                 android:text="06:23"
-                android:textColor="#F8F5FF"
-                android:textSize="11sp"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
