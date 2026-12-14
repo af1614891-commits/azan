@@ -58,11 +58,6 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        requestNeededPermissions();
-        PrayerWidgetProvider.refreshAllWidgets(this);
-
-        new Thread(() -> PrayerWidgetProvider.getBuiltinDefaultAzanFile(getApplicationContext())).start();
-
         webView = findViewById(R.id.webview_prayers);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -80,6 +75,9 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.loadUrl("file:///android_asset/index.html");
+
+        requestNeededPermissions();
+        PrayerWidgetProvider.refreshAllWidgets(this);
     }
 
     @Override

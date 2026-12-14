@@ -10,9 +10,8 @@ android {
         applicationId "com.example.prayerwidget"
         minSdk 24
         targetSdk 34
-        versionCode 7
-        versionName "7.0-Pro"
-        setProperty("archivesBaseName", "Mawaqit-AlSalah")
+        versionCode 9
+        versionName "9.0-Pro"
     }
 
     buildTypes {

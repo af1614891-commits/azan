@@ -28,12 +28,9 @@ import android.util.Base64;
 import android.widget.RemoteViews;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 
 public class PrayerWidgetProvider extends AppWidgetProvider {
 
@@ -120,7 +117,8 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_prayer_times);
         views.setTextViewText(R.id.tv_city, "📍 " + prayers.cityName);
-        views.setTextViewText(R.id.tv_next_prayer, prayers.nextPrayerLabel);
+        String compactNext = prayers.nextPrayerLabel.replace("الصلاة القادمة: ", "القادمة: ").replace(" — ", " ");
+        views.setTextViewText(R.id.tv_next_prayer, compactNext);
 
         long remainingMillis = Math.max(1000L, prayers.nextPrayerTimestampMillis - System.currentTimeMillis());
         long targetElapsed = SystemClock.elapsedRealtime() + remainingMillis;
@@ -311,51 +309,6 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         return new File(context.getFilesDir(), "custom_azan_audio.m4a");
     }
 
-    public static File getBuiltinDefaultAzanFile(Context context) {
-        File outFile = new File(context.getFilesDir(), "builtin_default_azan_v7.m4a");
-        if (outFile.exists() && outFile.length() > 100_000L) {
-            return outFile;
-        }
-        try (InputStream in = context.getAssets().open("default_azan.m4a");
-             FileOutputStream fos = new FileOutputStream(outFile)) {
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                fos.write(buf, 0, n);
-            }
-            if (outFile.exists() && outFile.length() > 100_000L) {
-                return outFile;
-            }
-        } catch (Exception ignored) {
-        }
-
-        try (InputStream in = context.getAssets().open("index.html");
-             BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
-             FileOutputStream fos = new FileOutputStream(outFile)) {
-            String line;
-            boolean inBlock = false;
-            while ((line = reader.readLine()) != null) {
-                String trimmed = line.trim();
-                if ("<!--AZAN_M4A_BASE64_START-->".equals(trimmed)) {
-                    inBlock = true;
-                    continue;
-                }
-                if ("<!--AZAN_M4A_BASE64_END-->".equals(trimmed)) {
-                    break;
-                }
-                if (inBlock && !trimmed.isEmpty()) {
-                    byte[] decoded = Base64.decode(trimmed, Base64.DEFAULT);
-                    fos.write(decoded);
-                }
-            }
-            if (outFile.exists() && outFile.length() > 100_000L) {
-                return outFile;
-            }
-        } catch (Exception ignored) {
-        }
-        return null;
-    }
-
     public static synchronized boolean isAzanPlaying() {
         try {
             return activePlayer != null && activePlayer.isPlaying();
@@ -366,18 +319,76 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
 
     public static void playAzanAudio(Context context) {
         stopAzanAudio(context);
-        Context appCtx = context.getApplicationContext();
+        final Context appCtx = context.getApplicationContext();
 
-        File savedFile = getSavedAzanFile(appCtx);
-        if (savedFile.exists() && savedFile.length() > 4096) {
-            if (startMediaPlayerFromSource(appCtx, savedFile.getAbsolutePath())) {
-                return;
+        new Thread(() -> {
+            File savedFile = getSavedAzanFile(appCtx);
+            if (savedFile.exists() && savedFile.length() > 4096) {
+                if (startMediaPlayerFromSource(appCtx, savedFile.getAbsolutePath())) {
+                    return;
+                }
             }
-        }
 
-        File builtinFile = getBuiltinDefaultAzanFile(appCtx);
-        if (builtinFile != null && builtinFile.exists()) {
-            startMediaPlayerFromSource(appCtx, builtinFile.getAbsolutePath());
+            File fallbackWav = buildDefaultAzanChimeWav(appCtx);
+            if (fallbackWav != null && fallbackWav.exists()) {
+                startMediaPlayerFromSource(appCtx, fallbackWav.getAbsolutePath());
+            }
+        }).start();
+    }
+
+    private static File buildDefaultAzanChimeWav(Context context) {
+        try {
+            File wavFile = new File(context.getCacheDir(), "default_azan_call.wav");
+            if (wavFile.exists() && wavFile.length() > 10000) return wavFile;
+
+            int sampleRate = 22050;
+            double[] freqs = {293.66, 311.13, 369.99, 392.00, 440.00, 392.00, 369.99, 311.13, 293.66};
+            double[] durs  = {0.65,   0.45,   0.55,   0.75,   1.10,   0.55,   0.55,   0.55,   1.25};
+
+            int totalSamples = 0;
+            for (double d : durs) totalSamples += (int) (d * sampleRate);
+
+            byte[] pcm = new byte[totalSamples * 2];
+            int idx = 0;
+            for (int n = 0; n < freqs.length; n++) {
+                int count = (int) (durs[n] * sampleRate);
+                double f = freqs[n];
+                for (int i = 0; i < count; i++) {
+                    double t = (double) i / sampleRate;
+                    double env = Math.min(1.0, i / (0.06 * sampleRate))
+                            * Math.min(1.0, (count - i) / (0.12 * sampleRate));
+                    double wave = 0.65 * Math.sin(2 * Math.PI * f * t)
+                            + 0.25 * Math.sin(2 * Math.PI * (f * 2.0) * t)
+                            + 0.10 * Math.sin(2 * Math.PI * (f * 3.0) * t);
+                    short sample = (short) (wave * env * 22000);
+                    pcm[idx++] = (byte) (sample & 0xff);
+                    pcm[idx++] = (byte) ((sample >> 8) & 0xff);
+                }
+            }
+
+            try (FileOutputStream fos = new FileOutputStream(wavFile)) {
+                int byteRate = sampleRate * 2;
+                int dataLen = pcm.length;
+                int totalLen = 36 + dataLen;
+                fos.write(new byte[]{
+                        'R', 'I', 'F', 'F',
+                        (byte) (totalLen & 0xff), (byte) ((totalLen >> 8) & 0xff),
+                        (byte) ((totalLen >> 16) & 0xff), (byte) ((totalLen >> 24) & 0xff),
+                        'W', 'A', 'V', 'E', 'f', 'm', 't', ' ',
+                        16, 0, 0, 0, 1, 0, 1, 0,
+                        (byte) (sampleRate & 0xff), (byte) ((sampleRate >> 8) & 0xff),
+                        (byte) ((sampleRate >> 16) & 0xff), (byte) ((sampleRate >> 24) & 0xff),
+                        (byte) (byteRate & 0xff), (byte) ((byteRate >> 8) & 0xff),
+                        (byte) ((byteRate >> 16) & 0xff), (byte) ((byteRate >> 24) & 0xff),
+                        2, 0, 16, 0, 'd', 'a', 't', 'a',
+                        (byte) (dataLen & 0xff), (byte) ((dataLen >> 8) & 0xff),
+                        (byte) ((dataLen >> 16) & 0xff), (byte) ((dataLen >> 24) & 0xff)
+                });
+                fos.write(pcm);
+            }
+            return wavFile;
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -562,4 +573,5 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
 
         nm.notify(NOTIFICATION_PERSISTENT_ID, builder.build());
     }
+
 }
