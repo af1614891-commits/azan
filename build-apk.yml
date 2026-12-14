@@ -1,0 +1,53 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Arrange project folders
+        run: |
+          mkdir -p src/main/java/com/example/prayerwidget
+          mkdir -p src/main/assets
+          mkdir -p src/main/res/layout
+          mkdir -p src/main/res/xml
+          mkdir -p src/main/res/values
+          mkdir -p src/main/res/drawable
+
+          mv AndroidManifest.xml src/main/
+          mv MainActivity.java PrayerCalculator.java PrayerWidgetProvider.java src/main/java/com/example/prayerwidget/
+          mv index.html src/main/assets/
+          mv activity_main.xml widget_prayer_times.xml src/main/res/layout/
+          mv prayer_widget_info.xml src/main/res/xml/
+          mv strings.xml src/main/res/values/
+          mv ic_launcher.xml widget_bg.xml btn_refresh_bg.xml src/main/res/drawable/
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Accept Android SDK licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AzanBeniSuef-APK
+          path: build/outputs/apk/debug/*.apk
