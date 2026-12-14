@@ -13,17 +13,36 @@ public class PrayerCalculator {
         public final String asr;
         public final String maghrib;
         public final String isha;
+        public final String fajrShort;
+        public final String dhuhrShort;
+        public final String asrShort;
+        public final String maghribShort;
+        public final String ishaShort;
+        public final String nextPrayerName;
         public final String nextPrayerLabel;
+        public final int nextPrayerIndex; // 0=Fajr, 1=Dhuhr, 2=Asr, 3=Maghrib, 4=Isha
+        public final long nextPrayerTimestampMillis;
 
-        public DayPrayers(String cityName, String fajr, String dhuhr, String asr,
-                          String maghrib, String isha, String nextPrayerLabel) {
+        public DayPrayers(String cityName,
+                          String fajr, String dhuhr, String asr, String maghrib, String isha,
+                          String fajrShort, String dhuhrShort, String asrShort, String maghribShort, String ishaShort,
+                          String nextPrayerName, String nextPrayerLabel, int nextPrayerIndex,
+                          long nextPrayerTimestampMillis) {
             this.cityName = cityName;
             this.fajr = fajr;
             this.dhuhr = dhuhr;
             this.asr = asr;
             this.maghrib = maghrib;
             this.isha = isha;
+            this.fajrShort = fajrShort;
+            this.dhuhrShort = dhuhrShort;
+            this.asrShort = asrShort;
+            this.maghribShort = maghribShort;
+            this.ishaShort = ishaShort;
+            this.nextPrayerName = nextPrayerName;
             this.nextPrayerLabel = nextPrayerLabel;
+            this.nextPrayerIndex = nextPrayerIndex;
+            this.nextPrayerTimestampMillis = nextPrayerTimestampMillis;
         }
     }
 
@@ -39,29 +58,75 @@ public class PrayerCalculator {
         double tz = TimeZone.getDefault().getOffset(now.getTimeInMillis()) / 3600000.0;
         double[] times = computePrayerTimes(year, month, day, lat, lng, tz);
 
-        String fajrStr = format12h(times[0]);
-        String dhuhrStr = format12h(times[2]);
-        String asrStr = format12h(times[3]);
-        String maghribStr = format12h(times[4]);
-        String ishaStr = format12h(times[5]);
+        String fajrStr = format12h(times[0], true);
+        String dhuhrStr = format12h(times[2], true);
+        String asrStr = format12h(times[3], true);
+        String maghribStr = format12h(times[4], true);
+        String ishaStr = format12h(times[5], true);
 
-        double currentHours = now.get(Calendar.HOUR_OF_DAY)
-                + (now.get(Calendar.MINUTE) / 60.0)
-                + (now.get(Calendar.SECOND) / 3600.0);
+        String fajrShort = format12h(times[0], false);
+        String dhuhrShort = format12h(times[2], false);
+        String asrShort = format12h(times[3], false);
+        String maghribShort = format12h(times[4], false);
+        String ishaShort = format12h(times[5], false);
 
         String[] names = {"الفجر", "الظهر", "العصر", "المغرب", "العشاء"};
         double[] hours = {times[0], times[2], times[3], times[4], times[5]};
         String[] formatted = {fajrStr, dhuhrStr, asrStr, maghribStr, ishaStr};
 
-        String nextLabel = "الصلاة القادمة: الفجر — " + fajrStr;
+        long nowMillis = now.getTimeInMillis();
+        int nextIdx = -1;
+        long nextTimestamp = 0L;
+
         for (int i = 0; i < hours.length; i++) {
-            if (currentHours < hours[i]) {
-                nextLabel = "الصلاة القادمة: " + names[i] + " — " + formatted[i];
+            long candidateMillis = toMillisOnDate(now, hours[i]);
+            if (candidateMillis > nowMillis + 1000L) {
+                nextIdx = i;
+                nextTimestamp = candidateMillis;
                 break;
             }
         }
 
-        return new DayPrayers(cityName, fajrStr, dhuhrStr, asrStr, maghribStr, ishaStr, nextLabel);
+        String nextName;
+        String nextLabel;
+        if (nextIdx == -1) {
+            Calendar tomorrow = (Calendar) now.clone();
+            tomorrow.add(Calendar.DAY_OF_MONTH, 1);
+            int tYear = tomorrow.get(Calendar.YEAR);
+            int tMonth = tomorrow.get(Calendar.MONTH) + 1;
+            int tDay = tomorrow.get(Calendar.DAY_OF_MONTH);
+            double tTz = TimeZone.getDefault().getOffset(tomorrow.getTimeInMillis()) / 3600000.0;
+            double[] tTimes = computePrayerTimes(tYear, tMonth, tDay, lat, lng, tTz);
+            String tomorrowFajr = format12h(tTimes[0], true);
+
+            nextIdx = 0;
+            nextName = "الفجر";
+            nextLabel = "الصلاة القادمة: الفجر (غداً) — " + tomorrowFajr;
+            nextTimestamp = toMillisOnDate(tomorrow, tTimes[0]);
+        } else {
+            nextName = names[nextIdx];
+            nextLabel = "الصلاة القادمة: " + names[nextIdx] + " — " + formatted[nextIdx];
+        }
+
+        return new DayPrayers(
+                cityName,
+                fajrStr, dhuhrStr, asrStr, maghribStr, ishaStr,
+                fajrShort, dhuhrShort, asrShort, maghribShort, ishaShort,
+                nextName, nextLabel, nextIdx, nextTimestamp
+        );
+    }
+
+    private static long toMillisOnDate(Calendar baseDate, double fractionalHours) {
+        double h = fixHour(fractionalHours + 0.5 / 60.0);
+        int hour24 = (int) Math.floor(h);
+        int minute = (int) Math.floor((h - hour24) * 60.0);
+
+        Calendar cal = (Calendar) baseDate.clone();
+        cal.set(Calendar.HOUR_OF_DAY, hour24);
+        cal.set(Calendar.MINUTE, minute);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        return cal.getTimeInMillis();
     }
 
     private static double[] computePrayerTimes(int year, int month, int day,
@@ -141,7 +206,7 @@ public class PrayerCalculator {
         return Math.toDegrees(Math.acos(cosH)) / 15.0;
     }
 
-    private static String format12h(double time) {
+    private static String format12h(double time, boolean withPeriod) {
         if (Double.isNaN(time)) return "--:--";
         time = fixHour(time + 0.5 / 60.0);
         int hours24 = (int) Math.floor(time);
@@ -151,7 +216,10 @@ public class PrayerCalculator {
         int hours12 = hours24 % 12;
         if (hours12 == 0) hours12 = 12;
 
-        return String.format(Locale.getDefault(), "%02d:%02d %s", hours12, minutes, period);
+        if (withPeriod) {
+            return String.format(Locale.getDefault(), "%02d:%02d %s", hours12, minutes, period);
+        }
+        return String.format(Locale.getDefault(), "%02d:%02d", hours12, minutes);
     }
 
     private static double fixAngle(double a) {

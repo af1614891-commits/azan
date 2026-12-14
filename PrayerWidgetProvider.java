@@ -1,6 +1,7 @@
 package com.example.prayerwidget;
 
 import android.Manifest;
+import android.app.AlarmManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -11,18 +12,42 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
 import android.os.Build;
+import android.os.SystemClock;
 import android.widget.RemoteViews;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 public class PrayerWidgetProvider extends AppWidgetProvider {
 
     public static final String ACTION_REFRESH = "com.example.prayerwidget.ACTION_REFRESH";
+    public static final String ACTION_TRIGGER_AZAN = "com.example.prayerwidget.ACTION_TRIGGER_AZAN";
+    public static final String ACTION_STOP_AZAN = "com.example.prayerwidget.ACTION_STOP_AZAN";
+
     public static final String PREFS_NAME = "PrayerWidgetPrefs";
     public static final String KEY_ONGOING_NOTIF = "ongoing_notif";
-    private static final String CHANNEL_ID = "azan_persistent_card";
-    private static final int NOTIFICATION_ID = 9001;
+    public static final String KEY_AZAN_SOUND = "azan_sound_enabled";
+
+    private static final String CHANNEL_PERSISTENT = "azan_persistent_card";
+    private static final String CHANNEL_ALERT = "azan_alert_call";
+    private static final int NOTIFICATION_PERSISTENT_ID = 9001;
+    private static final int NOTIFICATION_AZAN_ALERT_ID = 9002;
+    private static final int ALARM_REQUEST_CODE = 7001;
+
+    private static final String[] MADINAH_QASSAS_URLS = new String[]{
+            "https://ia801406.us.archive.org/17/items/Azan-Madinah-Muhammad-Qassas/Azan-Madinah-Muhammad-Qassas.mp3",
+            "https://archive.org/download/azan-madinah/azan_madinah.mp3"
+    };
+
+    private static MediaPlayer activePlayer;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -30,16 +55,25 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
             updateSingleWidget(context, appWidgetManager, appWidgetId);
         }
         updatePersistentNotification(context);
+        scheduleNextPrayerAlarm(context);
     }
 
     @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
         String action = intent.getAction();
-        if (ACTION_REFRESH.equals(action)
+        if (ACTION_TRIGGER_AZAN.equals(action)) {
+            String prayerName = intent.getStringExtra("prayer_name");
+            if (prayerName == null || prayerName.isEmpty()) prayerName = "الصلاة";
+            triggerAzanCall(context, prayerName);
+            refreshAllWidgets(context);
+        } else if (ACTION_STOP_AZAN.equals(action)) {
+            stopAzanAudio(context);
+        } else if (ACTION_REFRESH.equals(action)
                 || Intent.ACTION_TIME_CHANGED.equals(action)
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(action)
-                || Intent.ACTION_DATE_CHANGED.equals(action)) {
+                || Intent.ACTION_DATE_CHANGED.equals(action)
+                || Intent.ACTION_BOOT_COMPLETED.equals(action)) {
             refreshAllWidgets(context);
         }
     }
@@ -53,6 +87,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
             }
         }
         updatePersistentNotification(context);
+        scheduleNextPrayerAlarm(context);
     }
 
     public static void updateSingleWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
@@ -67,14 +102,31 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
 
         PrayerCalculator.DayPrayers prayers = PrayerCalculator.calculateForToday(city, lat, lng);
 
-        String row1 = "الفجر: " + prayers.fajr + "  |  الظهر: " + prayers.dhuhr + "  |  العصر: " + prayers.asr;
-        String row2 = "المغرب: " + prayers.maghrib + "  |  العشاء: " + prayers.isha;
-
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_prayer_times);
-        views.setTextViewText(R.id.tv_city, prayers.cityName);
+        views.setTextViewText(R.id.tv_city, "📍 " + prayers.cityName);
         views.setTextViewText(R.id.tv_next_prayer, prayers.nextPrayerLabel);
-        views.setTextViewText(R.id.tv_prayers_row1, row1);
-        views.setTextViewText(R.id.tv_prayers_row2, row2);
+
+        long remainingMillis = Math.max(1000L, prayers.nextPrayerTimestampMillis - System.currentTimeMillis());
+        long targetElapsed = SystemClock.elapsedRealtime() + remainingMillis;
+        views.setChronometerCountDown(R.id.widget_countdown, true);
+        views.setChronometer(R.id.widget_countdown, targetElapsed, "باقي %s", true);
+
+        views.setTextViewText(R.id.val_fajr, prayers.fajrShort);
+        views.setTextViewText(R.id.val_dhuhr, prayers.dhuhrShort);
+        views.setTextViewText(R.id.val_asr, prayers.asrShort);
+        views.setTextViewText(R.id.val_maghrib, prayers.maghribShort);
+        views.setTextViewText(R.id.val_isha, prayers.ishaShort);
+
+        int[] colIds = {R.id.col_fajr, R.id.col_dhuhr, R.id.col_asr, R.id.col_maghrib, R.id.col_isha};
+        int[] lblIds = {R.id.lbl_fajr, R.id.lbl_dhuhr, R.id.lbl_asr, R.id.lbl_maghrib, R.id.lbl_isha};
+        int[] valIds = {R.id.val_fajr, R.id.val_dhuhr, R.id.val_asr, R.id.val_maghrib, R.id.val_isha};
+
+        for (int i = 0; i < colIds.length; i++) {
+            boolean isNext = (i == prayers.nextPrayerIndex);
+            views.setInt(colIds[i], "setBackgroundResource", isNext ? R.drawable.btn_refresh_bg : 0);
+            views.setTextColor(lblIds[i], isNext ? Color.parseColor("#FBBF24") : Color.parseColor("#C4B5FD"));
+            views.setTextColor(valIds[i], isNext ? Color.parseColor("#FBBF24") : Color.parseColor("#F8F5FF"));
+        }
 
         Intent openAppIntent = new Intent(context, MainActivity.class);
         PendingIntent openPendingIntent = PendingIntent.getActivity(
@@ -98,6 +150,267 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         appWidgetManager.updateAppWidget(appWidgetId, views);
     }
 
+    public static void scheduleNextPrayerAlarm(Context context) {
+        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarmManager == null) return;
+
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String city = prefs.getString("city", "بني سويف");
+        double lat = Double.longBitsToDouble(
+                prefs.getLong("lat", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LAT))
+        );
+        double lng = Double.longBitsToDouble(
+                prefs.getLong("lng", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LNG))
+        );
+
+        PrayerCalculator.DayPrayers prayers = PrayerCalculator.calculateForToday(city, lat, lng);
+        long triggerAtMillis = prayers.nextPrayerTimestampMillis;
+        if (triggerAtMillis <= System.currentTimeMillis()) {
+            triggerAtMillis = System.currentTimeMillis() + 60_000L;
+        }
+
+        Intent alarmIntent = new Intent(context, PrayerWidgetProvider.class);
+        alarmIntent.setAction(ACTION_TRIGGER_AZAN);
+        alarmIntent.putExtra("prayer_name", prayers.nextPrayerName);
+
+        PendingIntent pendingIntent = PendingIntent.getBroadcast(
+                context,
+                ALARM_REQUEST_CODE,
+                alarmIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
+            }
+        } catch (Exception e) {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
+        }
+    }
+
+    public static void triggerAzanCall(Context context, String prayerName) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        boolean soundEnabled = prefs.getBoolean(KEY_AZAN_SOUND, true);
+
+        showAzanAlertNotification(context, prayerName);
+        if (soundEnabled) {
+            playMadinahAzan(context);
+        }
+    }
+
+    private static void showAzanAlertNotification(Context context, String prayerName) {
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL_ALERT,
+                    "تنبيه وقت الأذان",
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            channel.setDescription("تنبيه دخول وقت الصلاة وأذان المدينة المنورة");
+            channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(channel);
+        }
+
+        Intent openIntent = new Intent(context, MainActivity.class);
+        PendingIntent openPending = PendingIntent.getActivity(
+                context, 4001, openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        Intent stopIntent = new Intent(context, PrayerWidgetProvider.class);
+        stopIntent.setAction(ACTION_STOP_AZAN);
+        PendingIntent stopPending = PendingIntent.getBroadcast(
+                context, 4002, stopIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ALERT)
+                .setSmallIcon(R.drawable.ic_launcher)
+                .setContentTitle("🕌 حان الآن موعد أذان " + prayerName)
+                .setContentText("أذان المدينة المنورة — الشيخ محمد قصاص")
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setAutoCancel(true)
+                .setContentIntent(openPending)
+                .addAction(0, "⏹ إيقاف الأذان", stopPending);
+
+        nm.notify(NOTIFICATION_AZAN_ALERT_ID, builder.build());
+    }
+
+    public static File getSavedAzanFile(Context context) {
+        return new File(context.getFilesDir(), "madinah_azan_qassas.mp3");
+    }
+
+    public static void playMadinahAzan(Context context) {
+        stopAzanAudio(context);
+        Context appCtx = context.getApplicationContext();
+
+        File savedFile = getSavedAzanFile(appCtx);
+        if (savedFile.exists() && savedFile.length() > 4096) {
+            if (startMediaPlayerFromSource(appCtx, savedFile.getAbsolutePath())) {
+                return;
+            }
+        }
+
+        new Thread(() -> {
+            for (String urlStr : MADINAH_QASSAS_URLS) {
+                if (downloadAzanToCache(urlStr, savedFile)) {
+                    if (startMediaPlayerFromSource(appCtx, savedFile.getAbsolutePath())) {
+                        return;
+                    }
+                }
+            }
+            File fallbackWav = buildHijazMadinahFallbackWav(appCtx);
+            if (fallbackWav != null && fallbackWav.exists()) {
+                startMediaPlayerFromSource(appCtx, fallbackWav.getAbsolutePath());
+            }
+        }).start();
+    }
+
+    public static boolean downloadAzanToCache(String urlStr, File destFile) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(10000);
+            conn.setInstanceFollowRedirects(true);
+            conn.connect();
+
+            if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                return false;
+            }
+
+            File tempFile = new File(destFile.getParentFile(), "tmp_azan.mp3");
+            try (InputStream in = conn.getInputStream();
+                 FileOutputStream out = new FileOutputStream(tempFile)) {
+                byte[] buf = new byte[8192];
+                int n;
+                long total = 0;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    total += n;
+                }
+                if (total < 16384) {
+                    tempFile.delete();
+                    return false;
+                }
+            }
+            if (destFile.exists()) destFile.delete();
+            return tempFile.renameTo(destFile);
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static synchronized boolean startMediaPlayerFromSource(Context context, String path) {
+        try {
+            stopAzanAudio(context);
+            MediaPlayer mp = new MediaPlayer();
+            mp.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build());
+            mp.setDataSource(path);
+            mp.setOnCompletionListener(player -> {
+                player.release();
+                if (activePlayer == player) activePlayer = null;
+            });
+            mp.prepare();
+            mp.start();
+            activePlayer = mp;
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static synchronized void stopAzanAudio(Context context) {
+        if (activePlayer != null) {
+            try {
+                if (activePlayer.isPlaying()) activePlayer.stop();
+                activePlayer.release();
+            } catch (Exception ignored) {
+            }
+            activePlayer = null;
+        }
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) {
+            nm.cancel(NOTIFICATION_AZAN_ALERT_ID);
+        }
+    }
+
+    private static File buildHijazMadinahFallbackWav(Context context) {
+        try {
+            File wavFile = new File(context.getCacheDir(), "hijaz_madinah_call.wav");
+            if (wavFile.exists() && wavFile.length() > 10000) return wavFile;
+
+            int sampleRate = 22050;
+            // مقام الحجاز (مفتاح ري - D4): نغمات افتتاح أذان الحرم المدني
+            double[] freqs = {293.66, 311.13, 369.99, 392.00, 440.00, 392.00, 369.99, 311.13, 293.66};
+            double[] durs  = {0.65,   0.45,   0.55,   0.75,   1.10,   0.55,   0.55,   0.55,   1.25};
+
+            int totalSamples = 0;
+            for (double d : durs) totalSamples += (int) (d * sampleRate);
+
+            byte[] pcm = new byte[totalSamples * 2];
+            int idx = 0;
+            for (int n = 0; n < freqs.length; n++) {
+                int count = (int) (durs[n] * sampleRate);
+                double f = freqs[n];
+                for (int i = 0; i < count; i++) {
+                    double t = (double) i / sampleRate;
+                    double env = Math.min(1.0, i / (0.06 * sampleRate))
+                            * Math.min(1.0, (count - i) / (0.12 * sampleRate));
+                    double wave = 0.65 * Math.sin(2 * Math.PI * f * t)
+                            + 0.25 * Math.sin(2 * Math.PI * (f * 2.0) * t)
+                            + 0.10 * Math.sin(2 * Math.PI * (f * 3.0) * t);
+                    short sample = (short) (wave * env * 22000);
+                    pcm[idx++] = (byte) (sample & 0xff);
+                    pcm[idx++] = (byte) ((sample >> 8) & 0xff);
+                }
+            }
+
+            try (FileOutputStream fos = new FileOutputStream(wavFile)) {
+                int byteRate = sampleRate * 2;
+                int dataLen = pcm.length;
+                int totalLen = 36 + dataLen;
+                fos.write(new byte[]{
+                        'R', 'I', 'F', 'F',
+                        (byte) (totalLen & 0xff), (byte) ((totalLen >> 8) & 0xff),
+                        (byte) ((totalLen >> 16) & 0xff), (byte) ((totalLen >> 24) & 0xff),
+                        'W', 'A', 'V', 'E', 'f', 'm', 't', ' ',
+                        16, 0, 0, 0, 1, 0, 1, 0,
+                        (byte) (sampleRate & 0xff), (byte) ((sampleRate >> 8) & 0xff),
+                        (byte) ((sampleRate >> 16) & 0xff), (byte) ((sampleRate >> 24) & 0xff),
+                        (byte) (byteRate & 0xff), (byte) ((byteRate >> 8) & 0xff),
+                        (byte) ((byteRate >> 16) & 0xff), (byte) ((byteRate >> 24) & 0xff),
+                        2, 0, 16, 0, 'd', 'a', 't', 'a',
+                        (byte) (dataLen & 0xff), (byte) ((dataLen >> 8) & 0xff),
+                        (byte) ((dataLen >> 16) & 0xff), (byte) ((dataLen >> 24) & 0xff)
+                });
+                fos.write(pcm);
+            }
+            return wavFile;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public static void updatePersistentNotification(Context context) {
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
@@ -105,7 +418,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         boolean enabled = prefs.getBoolean(KEY_ONGOING_NOTIF, true);
         if (!enabled) {
-            nm.cancel(NOTIFICATION_ID);
+            nm.cancel(NOTIFICATION_PERSISTENT_ID);
             return;
         }
 
@@ -118,7 +431,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID,
+                    CHANNEL_PERSISTENT,
                     "بطاقة مواقيت الأذان الدائمة",
                     NotificationManager.IMPORTANCE_LOW
             );
@@ -138,7 +451,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
 
         PrayerCalculator.DayPrayers prayers = PrayerCalculator.calculateForToday(city, lat, lng);
 
-        String title = prayers.cityName + " • " + prayers.nextPrayerLabel;
+        String title = "📍 " + prayers.cityName + " • " + prayers.nextPrayerLabel;
         String compact = "الفجر " + prayers.fajr + " | الظهر " + prayers.dhuhr + " | العصر " + prayers.asr
                 + " | المغرب " + prayers.maghrib + " | العشاء " + prayers.isha;
         String expanded = "الفجر: " + prayers.fajr + "   •   الظهر: " + prayers.dhuhr + "\n"
@@ -162,7 +475,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_PERSISTENT)
                 .setSmallIcon(R.drawable.ic_launcher)
                 .setContentTitle(title)
                 .setContentText(compact)
@@ -173,8 +486,8 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setContentIntent(openPendingIntent)
-                .addAction(0, "تحديث المواقيت", refreshPendingIntent);
+                .addAction(0, "↻ تحديث", refreshPendingIntent);
 
-        nm.notify(NOTIFICATION_ID, builder.build());
+        nm.notify(NOTIFICATION_PERSISTENT_ID, builder.build());
     }
 }

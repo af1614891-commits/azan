@@ -2,6 +2,7 @@ package com.example.prayerwidget;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
@@ -9,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.GeolocationPermissions;
@@ -18,16 +20,32 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
 
     private static final int PERMISSIONS_REQ_CODE = 101;
+    private WebView webView;
+
+    private final ActivityResultLauncher<Intent> audioPickerLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                    Uri uri = result.getData().getData();
+                    if (uri != null) {
+                        copySelectedAzanFile(uri);
+                    }
+                }
+            });
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -38,7 +56,7 @@ public class MainActivity extends AppCompatActivity {
         requestNeededPermissions();
         PrayerWidgetProvider.refreshAllWidgets(this);
 
-        WebView webView = findViewById(R.id.webview_prayers);
+        webView = findViewById(R.id.webview_prayers);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -55,6 +73,33 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    private void copySelectedAzanFile(Uri uri) {
+        new Thread(() -> {
+            try {
+                File dest = PrayerWidgetProvider.getSavedAzanFile(this);
+                try (InputStream in = getContentResolver().openInputStream(uri);
+                     FileOutputStream out = new FileOutputStream(dest)) {
+                    if (in == null) return;
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                    }
+                }
+                runOnUiThread(() -> {
+                    Toast.makeText(this, "تم حفظ ملف أذان الشيخ محمد قصاص بنجاح ✓", Toast.LENGTH_LONG).show();
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.onAzanFileUpdated) window.onAzanFileUpdated();", null);
+                    }
+                });
+            } catch (Exception e) {
+                runOnUiThread(() ->
+                        Toast.makeText(this, "تعذر قراءة الملف الصوتي المختار.", Toast.LENGTH_SHORT).show()
+                );
+            }
+        }).start();
     }
 
     private void requestNeededPermissions() {
@@ -169,6 +214,56 @@ public class MainActivity extends AppCompatActivity {
                 Toast.makeText(MainActivity.this,
                         enabled ? "تم تفعيل بطاقة شاشة القفل والإشعارات" : "تم إيقاف بطاقة شاشة القفل",
                         Toast.LENGTH_SHORT).show();
+            });
+        }
+
+        @JavascriptInterface
+        public boolean isAzanSoundEnabled() {
+            SharedPreferences prefs = appContext.getSharedPreferences(
+                    PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+            return prefs.getBoolean(PrayerWidgetProvider.KEY_AZAN_SOUND, true);
+        }
+
+        @JavascriptInterface
+        public void setAzanSoundEnabled(boolean enabled) {
+            SharedPreferences prefs = appContext.getSharedPreferences(
+                    PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putBoolean(PrayerWidgetProvider.KEY_AZAN_SOUND, enabled).apply();
+            PrayerWidgetProvider.scheduleNextPrayerAlarm(appContext);
+            runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    enabled ? "تم تفعيل الأذان التلقائي لكل صلاة" : "تم كتم الأذان التلقائي",
+                    Toast.LENGTH_SHORT).show());
+        }
+
+        @JavascriptInterface
+        public void testAzanSound() {
+            PrayerWidgetProvider.playMadinahAzan(appContext);
+            runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "جاري تشغيل أذان المدينة المنورة (الشيخ محمد قصاص)...",
+                    Toast.LENGTH_SHORT).show());
+        }
+
+        @JavascriptInterface
+        public void stopAzanSound() {
+            PrayerWidgetProvider.stopAzanAudio(appContext);
+            runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "تم إيقاف صوت الأذان",
+                    Toast.LENGTH_SHORT).show());
+        }
+
+        @JavascriptInterface
+        public boolean hasCustomAzanFile() {
+            File f = PrayerWidgetProvider.getSavedAzanFile(appContext);
+            return f.exists() && f.length() > 4096;
+        }
+
+        @JavascriptInterface
+        public void pickAzanAudioFile() {
+            runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("audio/*");
+                audioPickerLauncher.launch(intent);
             });
         }
     }

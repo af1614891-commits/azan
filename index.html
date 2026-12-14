@@ -3,227 +3,374 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0F0D18" />
-  <title>مواقيت الأذان في مصر</title>
+  <meta name="theme-color" content="#0B0914" />
+  <title>مواقيت الأذان — الإصدار الاحترافي</title>
   <style>
     :root {
-      --bg: #0F0D18;
-      --card: #191429;
-      --card-active: #271C42;
-      --border: #362759;
-      --text: #F5EEFF;
-      --muted: #B8A6D9;
+      --bg: #0B0914;
+      --surface: #141024;
+      --surface-2: #1C1633;
+      --surface-active: #281D47;
+      --border: rgba(167, 139, 250, 0.22);
+      --border-gold: rgba(251, 191, 36, 0.55);
+      --text: #F8F5FF;
+      --muted: #B6A6D8;
       --gold: #FBBF24;
+      --gold-2: #F59E0B;
+      --emerald: #34D399;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+    }
     body {
-      background: var(--bg);
+      background:
+        radial-gradient(circle at 50% -10%, rgba(124, 58, 237, 0.22), transparent 55%),
+        radial-gradient(circle at 85% 20%, rgba(251, 191, 36, 0.08), transparent 45%),
+        var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding: 16px;
+      padding: 16px 14px 28px;
       display: flex;
       justify-content: center;
     }
-    .container {
+    .app-shell {
       width: 100%;
       max-width: 540px;
       display: flex;
       flex-direction: column;
       gap: 14px;
     }
-    .header {
-      background: var(--card);
+    .glass-card {
+      background: linear-gradient(165deg, rgba(28, 22, 51, 0.92), rgba(18, 14, 34, 0.96));
       border: 1px solid var(--border);
-      border-radius: 18px;
+      border-radius: 22px;
       padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
     }
-    .top-row {
+    .brand-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
-    .title {
+    .brand-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-emblem {
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #2D1F54, #1A1233);
+      border: 1px solid var(--border-gold);
+      display: grid;
+      place-items: center;
       font-size: 1.25rem;
-      font-weight: 800;
+      box-shadow: 0 4px 14px rgba(251, 191, 36, 0.16);
+    }
+    .brand-title {
+      font-size: 1.2rem;
+      font-weight: 900;
+      color: var(--text);
+      letter-spacing: -0.2px;
+    }
+    .brand-sub {
+      font-size: 0.74rem;
       color: var(--gold);
+      font-weight: 700;
     }
-    .dates {
-      font-size: 0.85rem;
+    .pro-badge {
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid var(--border-gold);
+      color: var(--gold);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+    }
+    .date-strip {
+      margin-top: 12px;
+      padding: 9px 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.83rem;
       color: var(--muted);
-      line-height: 1.5;
+      text-align: center;
+      font-weight: 600;
     }
-    .controls {
+    .location-row {
+      margin-top: 12px;
       display: flex;
       gap: 8px;
-      flex-wrap: wrap;
     }
     select, button {
-      background: #231B38;
+      background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 0.95rem;
+      border-radius: 14px;
+      padding: 11px 13px;
+      font-size: 0.92rem;
       font-weight: 700;
       outline: none;
+      transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
     }
-    select { flex: 1; min-width: 150px; }
+    select {
+      flex: 1;
+      min-width: 140px;
+    }
     button {
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 7px;
     }
-    button:active { transform: scale(0.98); }
-    .btn-gps { border-color: var(--gold); color: var(--gold); }
-    .hero {
-      background: linear-gradient(135deg, #24193E 0%, #171226 100%);
-      border: 1px solid var(--gold);
-      border-radius: 20px;
-      padding: 18px;
+    button:active {
+      transform: scale(0.97);
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #35235E, #221740);
+      border-color: var(--border-gold);
+      color: var(--gold);
+    }
+    .hero-card {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(145deg, #271B4A 0%, #161029 65%, #110C20 100%);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 26px;
+      padding: 20px 18px;
       text-align: center;
-      display: flex;
-      flex-direction: column;
+      box-shadow: 0 16px 38px rgba(251, 191, 36, 0.12);
+    }
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
       gap: 6px;
+      background: rgba(251, 191, 36, 0.14);
+      color: var(--gold);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 800;
     }
-    .hero-label { font-size: 0.9rem; color: var(--muted); font-weight: 700; }
-    .hero-prayer { font-size: 1.5rem; font-weight: 900; color: var(--gold); }
-    .countdown {
-      font-size: 2rem;
+    .hero-prayer {
+      margin-top: 10px;
+      font-size: 1.65rem;
       font-weight: 900;
-      letter-spacing: 1px;
-      font-variant-numeric: tabular-nums;
       color: #FFFFFF;
-      margin: 2px 0;
     }
-    .progress-wrap {
+    .hero-prayer span {
+      color: var(--gold);
+    }
+    .countdown-box {
+      margin: 8px auto 12px;
+      font-size: 2.35rem;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--gold);
+      text-shadow: 0 2px 18px rgba(251, 191, 36, 0.25);
+    }
+    .progress-track {
       width: 100%;
       height: 8px;
-      background: rgba(255,255,255,0.08);
-      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
       overflow: hidden;
-      margin-top: 4px;
     }
-    .progress-bar {
+    .progress-fill {
       height: 100%;
       width: 0%;
-      background: var(--gold);
-      border-radius: 99px;
+      background: linear-gradient(90deg, var(--gold-2), #FDE68A);
+      border-radius: 999px;
       transition: width 0.5s ease;
     }
-    .grid {
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--gold);
+    }
+    .prayers-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 10px;
     }
-    .prayer-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .prayer-card.active {
-      background: var(--card-active);
-      border-color: var(--gold);
-    }
-    .p-name { font-size: 1.05rem; font-weight: 800; }
-    .p-time { font-size: 1.05rem; font-weight: 800; color: var(--gold); }
-    .widget-box {
-      background: var(--card);
+    .prayer-item {
+      background: rgba(255, 255, 255, 0.025);
       border: 1px solid var(--border);
       border-radius: 18px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .widget-box-title {
-      font-size: 0.95rem;
-      font-weight: 800;
-      color: var(--gold);
-    }
-    .widget-actions {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .btn-primary {
-      background: #2E214D;
-      border-color: var(--gold);
-      color: var(--gold);
-      width: 100%;
-    }
-    .btn-notif {
-      width: 100%;
-      justify-content: space-between;
-      padding: 11px 14px;
-    }
-    .status-pill {
-      font-size: 0.8rem;
-      padding: 2px 10px;
-      border-radius: 99px;
-      background: rgba(251, 191, 36, 0.16);
-      color: var(--gold);
-    }
-    .footer-bar {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 12px 14px;
+      padding: 13px 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      transition: all 0.2s ease;
     }
-    .badge { font-size: 0.8rem; color: var(--muted); }
+    .prayer-item.active {
+      background: linear-gradient(135deg, #32225C, #21163F);
+      border-color: var(--gold);
+      box-shadow: 0 6px 20px rgba(251, 191, 36, 0.14);
+    }
+    .p-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .p-icon {
+      font-size: 1.15rem;
+    }
+    .p-name {
+      font-size: 1rem;
+      font-weight: 800;
+    }
+    .p-time {
+      font-size: 1.02rem;
+      font-weight: 900;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+    .control-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .row-btn {
+      width: 100%;
+      justify-content: space-between;
+      padding: 12px 14px;
+    }
+    .dual-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .pill-on {
+      font-size: 0.78rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--emerald);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    .pill-off {
+      font-size: 0.78rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(248, 113, 113, 0.14);
+      color: #FCA5A5;
+      border: 1px solid rgba(248, 113, 113, 0.3);
+    }
+    .hint-text {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .footer-meta {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding-top: 2px;
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <div class="top-row">
-        <div class="title">🕌 مواقيت الأذان</div>
-        <button id="soundBtn" type="button">🔔 اختبار التنبيه</button>
+  <div class="app-shell">
+    <!-- الهيدر الاحترافي -->
+    <div class="glass-card">
+      <div class="brand-bar">
+        <div class="brand-title-wrap">
+          <div class="brand-emblem">🕌</div>
+          <div>
+            <div class="brand-title">مواقيت الأذان</div>
+            <div class="brand-sub">أذان المدينة المنورة • الهيئة المصرية للمساحة</div>
+          </div>
+        </div>
+        <span class="pro-badge">PRO</span>
       </div>
-      <div class="dates" id="dateDisplay">--</div>
-      <div class="controls">
+
+      <div class="date-strip" id="dateDisplay">--</div>
+
+      <div class="location-row">
         <select id="citySelect" aria-label="اختر المحافظة"></select>
-        <button class="btn-gps" id="gpsBtn" type="button">📍 موقعي الحالي</button>
+        <button class="btn-gold" id="gpsBtn" type="button">📍 موقعي</button>
       </div>
     </div>
 
-    <div class="hero">
-      <div class="hero-label">الصلاة القادمة</div>
+    <!-- بطاقة الصلاة القادمة والعداد التنازلي -->
+    <div class="hero-card">
+      <div class="hero-pill">⏳ الصلاة القادمة</div>
       <div class="hero-prayer" id="nextPrayerName">--</div>
-      <div class="countdown" id="countdownDisplay">00:00:00</div>
-      <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="countdown-box" id="countdownDisplay">00:00:00</div>
+      <div class="progress-track"><div class="progress-fill" id="progressBar"></div></div>
     </div>
 
-    <div class="grid" id="prayersGrid"></div>
+    <!-- جدول الصلوات -->
+    <div class="glass-card">
+      <div class="section-head">
+        <span>🕰️ مواقيت اليوم</span>
+        <span style="font-size:0.78rem;color:var(--muted);">توقيت محلي 12 ساعة</span>
+      </div>
+      <div class="prayers-grid" id="prayersGrid"></div>
+    </div>
 
-    <div class="widget-box">
-      <div class="widget-box-title">📌 إظهار البطاقة على الشاشة</div>
-      <div class="widget-actions">
-        <button class="btn-primary" id="pinWidgetBtn" type="button">➕ تثبيت البطاقة على الشاشة الرئيسية مباشرة</button>
-        <button class="btn-notif" id="notifToggleBtn" type="button">
-          <span>🔒 بطاقة شاشة القفل والإشعارات</span>
-          <span class="status-pill" id="notifStateLabel">مفعّلة</span>
+    <!-- أذان المدينة المنورة - الشيخ محمد قصاص -->
+    <div class="glass-card">
+      <div class="section-head">
+        <span>🔊 أذان المدينة المنورة — الشيخ محمد قصاص</span>
+      </div>
+      <div class="control-stack">
+        <button class="row-btn" id="azanToggleBtn" type="button">
+          <span>🕌 تشغيل الأذان تلقائياً وقت كل صلاة</span>
+          <span class="pill-on" id="azanStateLabel">مفعّل</span>
         </button>
+
+        <div class="dual-row">
+          <button class="btn-gold" id="testAzanBtn" type="button">▶️ تجربة الأذان</button>
+          <button id="stopAzanBtn" type="button">⏹ إيقاف الصوت</button>
+        </div>
+
+        <button class="row-btn" id="pickAzanFileBtn" type="button">
+          <span>📂 اختيار ملف أذان محمد قصاص (MP3)</span>
+          <span class="pill-on" id="azanFileStatus">جاهز</span>
+        </button>
+        <div class="hint-text">
+          يعمل الأذان تلقائياً في الخلفية عند دخول وقت كل صلاة بصوت أذان المسجد النبوي للشيخ محمد قصاص، ويمكنك أيضاً ربط ملف MP3 محفوظ على جهازك ليعمل أوفلاين بالكامل.
+        </div>
       </div>
     </div>
 
-    <div class="footer-bar">
-      <span class="badge">الحساب وفق الهيئة المصرية العامة للمساحة</span>
-      <span class="badge">متزامن مع البطاقة ✓</span>
+    <!-- إعدادات البطاقة والويدجت -->
+    <div class="glass-card">
+      <div class="section-head">
+        <span>📌 البطاقة المصغّرة (Widget) وشاشة القفل</span>
+      </div>
+      <div class="control-stack">
+        <button class="btn-gold" style="width:100%;" id="pinWidgetBtn" type="button">
+          ➕ تثبيت البطاقة على الشاشة الرئيسية مباشرة
+        </button>
+        <button class="row-btn" id="notifToggleBtn" type="button">
+          <span>🔒 بطاقة شاشة القفل وستارة الإشعارات</span>
+          <span class="pill-on" id="notifStateLabel">مفعّلة</span>
+        </button>
+        <div class="hint-text">
+          البطاقة تدعم التكبير والتصغير بحرية على الشاشة الرئيسية وتعرض عدّاً تنازلياً مباشراً بالثواني للصلاة القادمة.
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-meta">
+      تطبيق مواقيت الأذان الاحترافي • يعمل بدون إنترنت
     </div>
   </div>
 
@@ -258,6 +405,15 @@
       { name: "مطروح", lat: 31.3543, lng: 27.2373 }
     ];
 
+    const PRAYER_ICONS = {
+      fajr: "🌌",
+      sunrise: "🌅",
+      dhuhr: "☀️",
+      asr: "🌤️",
+      maghrib: "🌇",
+      isha: "🌙"
+    };
+
     let currentCity = JSON.parse(localStorage.getItem("azan_city") || "null") || CITIES[0];
 
     const citySelect = document.getElementById("citySelect");
@@ -276,11 +432,56 @@
       }
     }
 
+    function updateAzanFileBadge() {
+      const el = document.getElementById("azanFileStatus");
+      if (window.AndroidBridge && typeof window.AndroidBridge.hasCustomAzanFile === "function") {
+        const has = window.AndroidBridge.hasCustomAzanFile();
+        el.textContent = has ? "محفوظ أوفلاين ✓" : "مدمج / اختر ملف";
+      }
+    }
+    window.onAzanFileUpdated = updateAzanFileBadge;
+    updateAzanFileBadge();
+
+    const azanStateLabel = document.getElementById("azanStateLabel");
+    let azanEnabled = true;
+    if (window.AndroidBridge && typeof window.AndroidBridge.isAzanSoundEnabled === "function") {
+      azanEnabled = window.AndroidBridge.isAzanSoundEnabled();
+    }
+    function paintAzanToggle() {
+      azanStateLabel.textContent = azanEnabled ? "مفعّل" : "مكتوم";
+      azanStateLabel.className = azanEnabled ? "pill-on" : "pill-off";
+    }
+    paintAzanToggle();
+
+    document.getElementById("azanToggleBtn").addEventListener("click", () => {
+      azanEnabled = !azanEnabled;
+      paintAzanToggle();
+      if (window.AndroidBridge && typeof window.AndroidBridge.setAzanSoundEnabled === "function") {
+        window.AndroidBridge.setAzanSoundEnabled(azanEnabled);
+      }
+    });
+
+    document.getElementById("testAzanBtn").addEventListener("click", () => {
+      if (window.AndroidBridge && typeof window.AndroidBridge.testAzanSound === "function") {
+        window.AndroidBridge.testAzanSound();
+      }
+    });
+
+    document.getElementById("stopAzanBtn").addEventListener("click", () => {
+      if (window.AndroidBridge && typeof window.AndroidBridge.stopAzanSound === "function") {
+        window.AndroidBridge.stopAzanSound();
+      }
+    });
+
+    document.getElementById("pickAzanFileBtn").addEventListener("click", () => {
+      if (window.AndroidBridge && typeof window.AndroidBridge.pickAzanAudioFile === "function") {
+        window.AndroidBridge.pickAzanAudioFile();
+      }
+    });
+
     document.getElementById("pinWidgetBtn").addEventListener("click", () => {
       if (window.AndroidBridge && typeof window.AndroidBridge.pinWidget === "function") {
         window.AndroidBridge.pinWidget();
-      } else {
-        alert("هذه الميزة تعمل داخل تطبيق الأندرويد المثبت.");
       }
     });
 
@@ -289,11 +490,15 @@
     if (window.AndroidBridge && typeof window.AndroidBridge.isOngoingNotificationEnabled === "function") {
       notifEnabled = window.AndroidBridge.isOngoingNotificationEnabled();
     }
-    notifStateLabel.textContent = notifEnabled ? "مفعّلة" : "متوقفة";
+    function paintNotifToggle() {
+      notifStateLabel.textContent = notifEnabled ? "مفعّلة" : "متوقفة";
+      notifStateLabel.className = notifEnabled ? "pill-on" : "pill-off";
+    }
+    paintNotifToggle();
 
     document.getElementById("notifToggleBtn").addEventListener("click", () => {
       notifEnabled = !notifEnabled;
-      notifStateLabel.textContent = notifEnabled ? "مفعّلة" : "متوقفة";
+      paintNotifToggle();
       if (window.AndroidBridge && typeof window.AndroidBridge.setOngoingNotification === "function") {
         window.AndroidBridge.setOngoingNotification(notifEnabled);
       }
@@ -450,8 +655,8 @@
       const mm = Math.floor((diffSec % 3600) / 60);
       const ss = diffSec % 60;
 
-      document.getElementById("nextPrayerName").textContent =
-        `${nextObj.name} — ${format12h(nextObj.hours)}${isTomorrow ? " (غداً)" : ""}`;
+      document.getElementById("nextPrayerName").innerHTML =
+        `${nextObj.name} — <span>${format12h(nextObj.hours)}</span>${isTomorrow ? " (غداً)" : ""}`;
       document.getElementById("countdownDisplay").textContent =
         `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
 
@@ -463,31 +668,17 @@
       grid.innerHTML = "";
       list.forEach((p, idx) => {
         const card = document.createElement("div");
-        card.className = "prayer-card" + (!isTomorrow && idx === nextIdx ? " active" : "");
-        card.innerHTML = `<span class="p-name">${p.name}</span><span class="p-time">${format12h(p.hours)}</span>`;
+        card.className = "prayer-item" + (!isTomorrow && idx === nextIdx ? " active" : "");
+        card.innerHTML = `
+          <div class="p-left">
+            <span class="p-icon">${PRAYER_ICONS[p.key] || "🕌"}</span>
+            <span class="p-name">${p.name}</span>
+          </div>
+          <span class="p-time">${format12h(p.hours)}</span>
+        `;
         grid.appendChild(card);
       });
     }
-
-    document.getElementById("soundBtn").addEventListener("click", () => {
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const notes = [523.25, 659.25, 783.99, 1046.5];
-        notes.forEach((freq, i) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = "sine";
-          osc.frequency.value = freq;
-          gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.22);
-          gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + i * 0.22 + 0.05);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.22 + 0.45);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(ctx.currentTime + i * 0.22);
-          osc.stop(ctx.currentTime + i * 0.22 + 0.5);
-        });
-      } catch (e) {}
-    });
 
     syncWidget();
     render();
