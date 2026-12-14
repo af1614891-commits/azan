@@ -349,8 +349,14 @@ public class MainActivity extends AppCompatActivity {
                         out.write(buf, 0, n);
                     }
                 }
+                SharedPreferences prefs = getSharedPreferences(
+                        PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+                prefs.edit().putString(
+                        PrayerWidgetProvider.KEY_SELECTED_AZAN,
+                        PrayerWidgetProvider.AZAN_ID_CUSTOM
+                ).apply();
                 runOnUiThread(() -> {
-                    Toast.makeText(this, "تم حفظ صوت الأذان بنجاح ✓", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "تم حفظ وتفعيل صوت الأذان المخصص ✓", Toast.LENGTH_LONG).show();
                     if (webView != null) {
                         webView.evaluateJavascript("if(window.onAzanFileUpdated) window.onAzanFileUpdated();", null);
                     }
@@ -532,6 +538,48 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public String getSelectedAzanId() {
+            return PrayerWidgetProvider.getSelectedAzanId(appContext);
+        }
+
+        @JavascriptInterface
+        public void selectBuiltInAzan(String azanId) {
+            String normalized = PrayerWidgetProvider.AZAN_ID_DEFAULT;
+            String label = "الأذان الأساسي (المختار)";
+            if (PrayerWidgetProvider.AZAN_ID_AKHER_NEDAA.equals(azanId)) {
+                normalized = PrayerWidgetProvider.AZAN_ID_AKHER_NEDAA;
+                label = "أذان آخر نداء";
+            } else if (PrayerWidgetProvider.AZAN_ID_QASSAS.equals(azanId)) {
+                normalized = PrayerWidgetProvider.AZAN_ID_QASSAS;
+                label = "أذان الشيخ محمد قصاص";
+            } else if (PrayerWidgetProvider.AZAN_ID_CUSTOM.equals(azanId)) {
+                File f = PrayerWidgetProvider.getSavedAzanFile(appContext);
+                if (f.exists() && f.length() > 4096L) {
+                    normalized = PrayerWidgetProvider.AZAN_ID_CUSTOM;
+                    label = "صوت مخصص من الهاتف";
+                }
+            }
+
+            SharedPreferences prefs = appContext.getSharedPreferences(
+                    PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putString(PrayerWidgetProvider.KEY_SELECTED_AZAN, normalized).apply();
+
+            final String finalLabel = label;
+            runOnUiThread(() -> {
+                Toast.makeText(MainActivity.this, "تم اختيار: " + finalLabel + " ✓", Toast.LENGTH_SHORT).show();
+                if (webView != null) {
+                    webView.evaluateJavascript("if(window.onAzanFileUpdated) window.onAzanFileUpdated();", null);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void previewBuiltInAzan(String azanId) {
+            selectBuiltInAzan(azanId);
+            PrayerWidgetProvider.playAzanAudio(appContext);
+        }
+
+        @JavascriptInterface
         public boolean hasCustomAzanFile() {
             File f = PrayerWidgetProvider.getSavedAzanFile(appContext);
             return f.exists() && f.length() > 4096;
@@ -539,11 +587,12 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void restoreDefaultAzan() {
-            File f = PrayerWidgetProvider.getSavedAzanFile(appContext);
-            if (f.exists()) {
-                //noinspection ResultOfMethodCallIgnored
-                f.delete();
-            }
+            SharedPreferences prefs = appContext.getSharedPreferences(
+                    PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putString(
+                    PrayerWidgetProvider.KEY_SELECTED_AZAN,
+                    PrayerWidgetProvider.AZAN_ID_DEFAULT
+            ).apply();
             runOnUiThread(() -> {
                 Toast.makeText(MainActivity.this, "تم تفعيل صوت الأذان الأساسي المدمج ✓", Toast.LENGTH_SHORT).show();
                 if (webView != null) {

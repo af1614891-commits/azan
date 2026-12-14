@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta name="app-ui-version" content="13">
+  <meta name="app-ui-version" content="14">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0B0914" />
@@ -417,6 +417,90 @@
       border: 1px solid rgba(248, 113, 113, 0.3);
     }
     .hint-text { font-size: 0.78rem; color: var(--muted); line-height: 1.55; }
+    .azan-library-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 2px;
+      padding: 10px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(167, 139, 250, 0.18);
+    }
+    .azan-library-title {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px 2px;
+    }
+    .azan-option-card {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 13px;
+      background: var(--surface-2);
+      border: 1.2px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.18s ease, background 0.18s ease, transform 0.1s ease;
+    }
+    .azan-option-card:active { transform: scale(0.985); }
+    .azan-option-card.selected {
+      border-color: var(--gold);
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.14), rgba(45, 31, 84, 0.95));
+      box-shadow: 0 4px 14px rgba(251, 191, 36, 0.12);
+    }
+    .azan-opt-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-align: right;
+      flex: 1;
+      min-width: 0;
+    }
+    .azan-opt-name {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .azan-opt-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .azan-opt-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .azan-preview-btn {
+      padding: 5px 9px;
+      font-size: 0.76rem;
+      border-radius: 10px;
+      background: rgba(251, 191, 36, 0.15);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: var(--gold);
+      font-weight: 800;
+    }
+    .badge-new {
+      font-size: 0.68rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.2);
+      color: var(--gold);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      font-weight: 800;
+    }
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -567,19 +651,71 @@
             <span class="pill-on" id="azanStateLabel">مفعّل</span>
           </button>
           <div class="dual-row">
-            <button class="btn-gold" id="testAzanBtn" type="button">▶️ تجربة الأذان</button>
+            <button class="btn-gold" id="testAzanBtn" type="button">▶️ تجربة الأذان المختار</button>
             <button id="stopAzanBtn" type="button">⏹ إيقاف الصوت</button>
           </div>
+
+          <div class="azan-library-box" id="azanLibraryBox">
+            <div class="azan-library-title">
+              <span>🕌 قائمة أصوات الأذان المدمجة</span>
+              <span class="pill-on" id="azanFileStatus">الأذان الأساسي ✓</span>
+            </div>
+
+            <div class="azan-option-card selected" data-azan-id="default" role="button" tabindex="0">
+              <div class="azan-opt-info">
+                <div class="azan-opt-name">الأذان الأساسي (المختار)</div>
+                <div class="azan-opt-sub">مدمج • الصوت الافتراضي للتطبيق</div>
+              </div>
+              <div class="azan-opt-actions">
+                <span class="pill-on azan-selected-pill">مُختار ✓</span>
+                <button type="button" class="azan-preview-btn" data-preview-id="default">▶️ استماع</button>
+              </div>
+            </div>
+
+            <div class="azan-option-card" data-azan-id="akher_nedaa" role="button" tabindex="0">
+              <div class="azan-opt-info">
+                <div class="azan-opt-name">أذان آخر نداء <span class="badge-new">جديد</span></div>
+                <div class="azan-opt-sub">مدمج • نداء خاشع مميز</div>
+              </div>
+              <div class="azan-opt-actions">
+                <span class="pill-on azan-selected-pill hidden">مُختار ✓</span>
+                <button type="button" class="azan-preview-btn" data-preview-id="akher_nedaa">▶️ استماع</button>
+              </div>
+            </div>
+
+            <div class="azan-option-card" data-azan-id="qassas" role="button" tabindex="0">
+              <div class="azan-opt-info">
+                <div class="azan-opt-name">أذان الشيخ محمد قصاص</div>
+                <div class="azan-opt-sub">مدمج • صوت وأداء مميز</div>
+              </div>
+              <div class="azan-opt-actions">
+                <span class="pill-on azan-selected-pill hidden">مُختار ✓</span>
+                <button type="button" class="azan-preview-btn" data-preview-id="qassas">▶️ استماع</button>
+              </div>
+            </div>
+
+            <div class="azan-option-card hidden" id="customAzanOptionCard" data-azan-id="custom" role="button" tabindex="0">
+              <div class="azan-opt-info">
+                <div class="azan-opt-name">صوت مخصص من الهاتف</div>
+                <div class="azan-opt-sub">ملف صوتي مضاف من جهازك</div>
+              </div>
+              <div class="azan-opt-actions">
+                <span class="pill-on azan-selected-pill hidden">مُختار ✓</span>
+                <button type="button" class="azan-preview-btn" data-preview-id="custom">▶️ استماع</button>
+              </div>
+            </div>
+          </div>
+
           <button class="row-btn" id="pickAzanFileBtn" type="button">
-            <span>📂 إضافة صوت أذان (تغيير الصوت)</span>
-            <span class="pill-on" id="azanFileStatus">الأذان الأساسي ✓</span>
+            <span>📂 إضافة صوت أذان خارجي من الهاتف</span>
+            <span class="pill-on">اختيار ملف</span>
           </button>
           <button class="row-btn hidden" id="restoreAzanBtn" type="button">
-            <span>🔄 استعادة صوت الأذان الأساسي</span>
+            <span>🔄 العودة إلى الأذان الأساسي</span>
             <span class="pill-on">الافتراضي</span>
           </button>
           <div class="hint-text">
-            تم دمج صوت الأذان المختار كصوت أساسي تلقائي، ويعمل بنفس مستوى صوت الهاتف الحالي، ويمكنك إيقافه فوراً بالضغط على زر رفع الصوت أو خفضه في الهاتف.
+            اختر أي أذان من القائمة المدمجة أعلاه أو اضغط «استماع» لتجربته فوراً، ويعمل بنفس مستوى صوت الهاتف الحالي ويمكنك إيقافه بالضغط على أزرار رفع أو خفض الصوت.
           </div>
         </div>
       </div>
@@ -634,7 +770,7 @@
           </button>
           <button class="row-btn" id="openReleasesBtn" type="button">
             <span>📦 تحميل أحدث ملف APK من GitHub</span>
-            <span class="pill-on">v13.0</span>
+            <span class="pill-on">v14.0</span>
           </button>
           <div style="font-size:0.75rem;color:var(--muted);line-height:1.5;padding:2px 4px;">
             يتحدث التطبيق تلقائياً عند رفع أي تعديل على GitHub بدون الحاجة لإعادة التثبيت، ومع التوقيع الدائم يقبل أي تحديث APK فوق النسخة الحالية مباشرة.
@@ -1473,17 +1609,79 @@
       localStorage.setItem("azan_tasbeeh_count", "0");
     });
 
+    const AZAN_NAMES_MAP = {
+      default: "الأذان الأساسي ✓",
+      akher_nedaa: "أذان آخر نداء ✓",
+      qassas: "الشيخ محمد قصاص ✓",
+      custom: "صوت مخصص ✓"
+    };
+
     function updateAzanFileBadge() {
       const el = document.getElementById("azanFileStatus");
       const restoreBtn = document.getElementById("restoreAzanBtn");
-      if (window.AndroidBridge && typeof window.AndroidBridge.hasCustomAzanFile === "function") {
-        const hasCustom = window.AndroidBridge.hasCustomAzanFile();
-        el.textContent = hasCustom ? "صوت مخصص ✓" : "الأذان الأساسي ✓";
-        restoreBtn.classList.toggle("hidden", !hasCustom);
+      const customCard = document.getElementById("customAzanOptionCard");
+
+      let selectedId = localStorage.getItem("azan_selected_builtin_id") || "default";
+      let hasCustom = false;
+
+      if (window.AndroidBridge) {
+        if (typeof window.AndroidBridge.hasCustomAzanFile === "function") {
+          hasCustom = Boolean(window.AndroidBridge.hasCustomAzanFile());
+        }
+        if (typeof window.AndroidBridge.getSelectedAzanId === "function") {
+          selectedId = window.AndroidBridge.getSelectedAzanId() || "default";
+          localStorage.setItem("azan_selected_builtin_id", selectedId);
+        }
       }
+
+      if (customCard) {
+        customCard.classList.toggle("hidden", !hasCustom);
+      }
+      if (el) {
+        el.textContent = AZAN_NAMES_MAP[selectedId] || "الأذان الأساسي ✓";
+      }
+      if (restoreBtn) {
+        restoreBtn.classList.toggle("hidden", selectedId === "default");
+      }
+
+      document.querySelectorAll(".azan-option-card").forEach((card) => {
+        const cardId = card.getAttribute("data-azan-id");
+        const isSelected = cardId === selectedId;
+        card.classList.toggle("selected", isSelected);
+        const pill = card.querySelector(".azan-selected-pill");
+        if (pill) {
+          pill.classList.toggle("hidden", !isSelected);
+        }
+      });
     }
     window.onAzanFileUpdated = updateAzanFileBadge;
     updateAzanFileBadge();
+
+    document.querySelectorAll(".azan-option-card").forEach((card) => {
+      card.addEventListener("click", (e) => {
+        if (e.target && e.target.closest(".azan-preview-btn")) return;
+        const azanId = card.getAttribute("data-azan-id") || "default";
+        localStorage.setItem("azan_selected_builtin_id", azanId);
+        if (window.AndroidBridge && typeof window.AndroidBridge.selectBuiltInAzan === "function") {
+          window.AndroidBridge.selectBuiltInAzan(azanId);
+        } else {
+          updateAzanFileBadge();
+        }
+      });
+    });
+
+    document.querySelectorAll(".azan-preview-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const azanId = btn.getAttribute("data-preview-id") || "default";
+        localStorage.setItem("azan_selected_builtin_id", azanId);
+        if (window.AndroidBridge && typeof window.AndroidBridge.previewBuiltInAzan === "function") {
+          window.AndroidBridge.previewBuiltInAzan(azanId);
+        } else {
+          updateAzanFileBadge();
+        }
+      });
+    });
 
     document.getElementById("restoreAzanBtn").addEventListener("click", () => {
       if (window.AndroidBridge && typeof window.AndroidBridge.restoreDefaultAzan === "function") {
