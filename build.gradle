@@ -10,8 +10,8 @@ android {
         applicationId "com.example.prayerwidget"
         minSdk 24
         targetSdk 34
-        versionCode 9
-        versionName "9.0-Pro"
+        versionCode 10
+        versionName "10.0-Pro"
     }
 
     buildTypes {
