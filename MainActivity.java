@@ -2,9 +2,14 @@ package com.example.prayerwidget;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
@@ -12,13 +17,17 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final int LOCATION_REQ_CODE = 101;
+    private static final int PERMISSIONS_REQ_CODE = 101;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -26,13 +35,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-                != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this,
-                    new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION},
-                    LOCATION_REQ_CODE);
-        }
-
+        requestNeededPermissions();
         PrayerWidgetProvider.refreshAllWidgets(this);
 
         WebView webView = findViewById(R.id.webview_prayers);
@@ -54,13 +57,39 @@ public class MainActivity extends AppCompatActivity {
         webView.loadUrl("file:///android_asset/index.html");
     }
 
+    private void requestNeededPermissions() {
+        List<String> needed = new ArrayList<>();
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            needed.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.POST_NOTIFICATIONS);
+            }
+        }
+        if (!needed.isEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), PERMISSIONS_REQ_CODE);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == PERMISSIONS_REQ_CODE) {
+            PrayerWidgetProvider.refreshAllWidgets(this);
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         PrayerWidgetProvider.refreshAllWidgets(this);
     }
 
-    private static class WidgetBridge {
+    private class WidgetBridge {
         private final Context appContext;
 
         WidgetBridge(Context context) {
@@ -77,6 +106,70 @@ public class MainActivity extends AppCompatActivity {
                     .putLong("lng", Double.doubleToRawLongBits(lng))
                     .apply();
             PrayerWidgetProvider.refreshAllWidgets(appContext);
+        }
+
+        @JavascriptInterface
+        public void pinWidget() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    AppWidgetManager appWidgetManager = AppWidgetManager.getInstance(MainActivity.this);
+                    ComponentName myProvider = new ComponentName(MainActivity.this, PrayerWidgetProvider.class);
+                    if (appWidgetManager.isRequestPinAppWidgetSupported()) {
+                        Intent callbackIntent = new Intent(MainActivity.this, PrayerWidgetProvider.class);
+                        callbackIntent.setAction(PrayerWidgetProvider.ACTION_REFRESH);
+                        PendingIntent successCallback = PendingIntent.getBroadcast(
+                                MainActivity.this,
+                                2001,
+                                callbackIntent,
+                                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                        );
+                        boolean ok = appWidgetManager.requestPinAppWidget(myProvider, null, successCallback);
+                        if (!ok) {
+                            Toast.makeText(MainActivity.this,
+                                    "اللانشر منع التثبيت المباشر؛ فعّل بطاقة شاشة القفل بالأسفل.",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    } else {
+                        Toast.makeText(MainActivity.this,
+                                "لانشر الجهاز لا يدعم التثبيت المباشر؛ استخدم بطاقة شاشة القفل.",
+                                Toast.LENGTH_LONG).show();
+                    }
+                } else {
+                    Toast.makeText(MainActivity.this, "يتطلب أندرويد 8 أو أحدث", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean isOngoingNotificationEnabled() {
+            SharedPreferences prefs = appContext.getSharedPreferences(
+                    PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+            return prefs.getBoolean(PrayerWidgetProvider.KEY_ONGOING_NOTIF, true);
+        }
+
+        @JavascriptInterface
+        public void setOngoingNotification(boolean enabled) {
+            SharedPreferences prefs = appContext.getSharedPreferences(
+                    PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putBoolean(PrayerWidgetProvider.KEY_ONGOING_NOTIF, enabled).apply();
+
+            runOnUiThread(() -> {
+                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        ActivityCompat.requestPermissions(
+                                MainActivity.this,
+                                new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                                PERMISSIONS_REQ_CODE
+                        );
+                        return;
+                    }
+                }
+                PrayerWidgetProvider.updatePersistentNotification(appContext);
+                Toast.makeText(MainActivity.this,
+                        enabled ? "تم تفعيل بطاقة شاشة القفل والإشعارات" : "تم إيقاف بطاقة شاشة القفل",
+                        Toast.LENGTH_SHORT).show();
+            });
         }
     }
 }
