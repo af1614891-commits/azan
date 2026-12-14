@@ -7,25 +7,28 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.database.ContentObserver;
 import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.widget.RemoteViews;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 
 public class PrayerWidgetProvider extends AppWidgetProvider {
 
@@ -39,7 +42,6 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
     public static final String KEY_AZAN_SOUND = "azan_sound_enabled";
     public static final String KEY_AUTO_SILENT = "auto_silent_enabled";
     public static final String KEY_PREV_RINGER = "prev_ringer_mode";
-    public static final String KEY_ASR_FACTOR = "asr_factor";
 
     private static final String CHANNEL_PERSISTENT = "azan_persistent_card";
     private static final String CHANNEL_ALERT = "azan_alert_call";
@@ -48,12 +50,10 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
     private static final int ALARM_REQUEST_CODE = 7001;
     private static final int RESTORE_RINGER_REQ_CODE = 7002;
 
-    private static final String[] MADINAH_QASSAS_URLS = new String[]{
-            "https://ia801406.us.archive.org/17/items/Azan-Madinah-Muhammad-Qassas/Azan-Madinah-Muhammad-Qassas.mp3",
-            "https://archive.org/download/azan-madinah/azan_madinah.mp3"
-    };
-
     private static MediaPlayer activePlayer;
+    private static ContentObserver volumeObserver;
+    private static BroadcastReceiver volumeReceiver;
+    private static Context registeredVolumeContext;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -95,8 +95,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         double lng = Double.longBitsToDouble(
                 prefs.getLong("lng", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LNG))
         );
-        int asrFactor = prefs.getInt(KEY_ASR_FACTOR, 1);
-        return PrayerCalculator.calculateForToday(city, lat, lng, (double) asrFactor);
+        return PrayerCalculator.calculateForToday(city, lat, lng);
     }
 
     public static void refreshAllWidgets(Context context) {
@@ -136,7 +135,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         for (int i = 0; i < colIds.length; i++) {
             boolean isNext = (i == prayers.nextPrayerIndex);
             views.setInt(colIds[i], "setBackgroundResource", isNext ? R.drawable.btn_refresh_bg : 0);
-            views.setTextColor(lblIds[i], isNext ? Color.parseColor("#FBBF24") : Color.parseColor("#DDD6FE"));
+            views.setTextColor(lblIds[i], isNext ? Color.parseColor("#FBBF24") : Color.parseColor("#E9D5FF"));
             views.setTextColor(valIds[i], isNext ? Color.parseColor("#FBBF24") : Color.parseColor("#FFFFFF"));
         }
 
@@ -201,7 +200,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
 
         showAzanAlertNotification(context, prayerName);
         if (soundEnabled) {
-            playMadinahAzan(context);
+            playAzanAudio(context);
         }
         if (autoSilent) {
             activateAutoSilentForPrayer(context);
@@ -272,7 +271,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
                     "تنبيه وقت الأذان",
                     NotificationManager.IMPORTANCE_HIGH
             );
-            channel.setDescription("تنبيه دخول وقت الصلاة وأذان المدينة المنورة");
+            channel.setDescription("تنبيه دخول وقت الصلاة وتشغيل الأذان");
             channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(channel);
         }
@@ -293,7 +292,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ALERT)
                 .setSmallIcon(R.drawable.ic_launcher)
                 .setContentTitle("🕌 حان الآن موعد أذان " + prayerName)
-                .setContentText("أذان المدينة المنورة — الشيخ محمد قصاص")
+                .setContentText("اضغط لإيقاف الأذان أو استخدم أزرار الصوت بالهاتف")
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setAutoCancel(true)
@@ -304,10 +303,18 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
     }
 
     public static File getSavedAzanFile(Context context) {
-        return new File(context.getFilesDir(), "madinah_azan_qassas.mp3");
+        return new File(context.getFilesDir(), "custom_azan_audio.mp3");
     }
 
-    public static void playMadinahAzan(Context context) {
+    public static synchronized boolean isAzanPlaying() {
+        try {
+            return activePlayer != null && activePlayer.isPlaying();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static void playAzanAudio(Context context) {
         stopAzanAudio(context);
         Context appCtx = context.getApplicationContext();
 
@@ -318,56 +325,9 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
             }
         }
 
-        new Thread(() -> {
-            for (String urlStr : MADINAH_QASSAS_URLS) {
-                if (downloadAzanToCache(urlStr, savedFile)) {
-                    if (startMediaPlayerFromSource(appCtx, savedFile.getAbsolutePath())) {
-                        return;
-                    }
-                }
-            }
-            File fallbackWav = buildHijazMadinahFallbackWav(appCtx);
-            if (fallbackWav != null && fallbackWav.exists()) {
-                startMediaPlayerFromSource(appCtx, fallbackWav.getAbsolutePath());
-            }
-        }).start();
-    }
-
-    public static boolean downloadAzanToCache(String urlStr, File destFile) {
-        HttpURLConnection conn = null;
-        try {
-            URL url = new URL(urlStr);
-            conn = (HttpURLConnection) url.openConnection();
-            conn.setConnectTimeout(6000);
-            conn.setReadTimeout(10000);
-            conn.setInstanceFollowRedirects(true);
-            conn.connect();
-
-            if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                return false;
-            }
-
-            File tempFile = new File(destFile.getParentFile(), "tmp_azan.mp3");
-            try (InputStream in = conn.getInputStream();
-                 FileOutputStream out = new FileOutputStream(tempFile)) {
-                byte[] buf = new byte[8192];
-                int n;
-                long total = 0;
-                while ((n = in.read(buf)) > 0) {
-                    out.write(buf, 0, n);
-                    total += n;
-                }
-                if (total < 16384) {
-                    tempFile.delete();
-                    return false;
-                }
-            }
-            if (destFile.exists()) destFile.delete();
-            return tempFile.renameTo(destFile);
-        } catch (Exception e) {
-            return false;
-        } finally {
-            if (conn != null) conn.disconnect();
+        File fallbackWav = buildDefaultAzanChimeWav(appCtx);
+        if (fallbackWav != null && fallbackWav.exists()) {
+            startMediaPlayerFromSource(appCtx, fallbackWav.getAbsolutePath());
         }
     }
 
@@ -375,25 +335,99 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         try {
             stopAzanAudio(context);
             MediaPlayer mp = new MediaPlayer();
+            // تشغيل الأذان بنفس مستوى صوت الهاتف الحالي (Media / Ring stream)
             mp.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build());
             mp.setDataSource(path);
             mp.setOnCompletionListener(player -> {
+                unregisterVolumeStopListeners();
                 player.release();
                 if (activePlayer == player) activePlayer = null;
             });
             mp.prepare();
             mp.start();
             activePlayer = mp;
+            registerVolumeStopListeners(context.getApplicationContext());
             return true;
         } catch (Exception e) {
             return false;
         }
     }
 
+    private static synchronized void registerVolumeStopListeners(Context appCtx) {
+        unregisterVolumeStopListeners();
+        registeredVolumeContext = appCtx;
+
+        final AudioManager am = (AudioManager) appCtx.getSystemService(Context.AUDIO_SERVICE);
+        final int initialMusicVol = am != null ? am.getStreamVolume(AudioManager.STREAM_MUSIC) : -1;
+        final int initialRingVol = am != null ? am.getStreamVolume(AudioManager.STREAM_RING) : -1;
+
+        volumeObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
+            @Override
+            public void onChange(boolean selfChange) {
+                super.onChange(selfChange);
+                if (!isAzanPlaying()) return;
+                if (am != null) {
+                    int nowMusic = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                    int nowRing = am.getStreamVolume(AudioManager.STREAM_RING);
+                    if (nowMusic != initialMusicVol || nowRing != initialRingVol) {
+                        stopAzanAudio(appCtx);
+                    }
+                } else {
+                    stopAzanAudio(appCtx);
+                }
+            }
+        };
+        try {
+            appCtx.getContentResolver().registerContentObserver(
+                    Settings.System.CONTENT_URI, true, volumeObserver
+            );
+        } catch (Exception ignored) {
+        }
+
+        volumeReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context ctx, Intent intent) {
+                if ("android.media.VOLUME_CHANGED_ACTION".equals(intent.getAction()) && isAzanPlaying()) {
+                    stopAzanAudio(appCtx);
+                }
+            }
+        };
+        try {
+            IntentFilter filter = new IntentFilter("android.media.VOLUME_CHANGED_ACTION");
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                appCtx.registerReceiver(volumeReceiver, filter, Context.RECEIVER_EXPORTED);
+            } else {
+                appCtx.registerReceiver(volumeReceiver, filter);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static synchronized void unregisterVolumeStopListeners() {
+        if (registeredVolumeContext != null) {
+            if (volumeObserver != null) {
+                try {
+                    registeredVolumeContext.getContentResolver().unregisterContentObserver(volumeObserver);
+                } catch (Exception ignored) {
+                }
+                volumeObserver = null;
+            }
+            if (volumeReceiver != null) {
+                try {
+                    registeredVolumeContext.unregisterReceiver(volumeReceiver);
+                } catch (Exception ignored) {
+                }
+                volumeReceiver = null;
+            }
+            registeredVolumeContext = null;
+        }
+    }
+
     public static synchronized void stopAzanAudio(Context context) {
+        unregisterVolumeStopListeners();
         if (activePlayer != null) {
             try {
                 if (activePlayer.isPlaying()) activePlayer.stop();
@@ -408,9 +442,9 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private static File buildHijazMadinahFallbackWav(Context context) {
+    private static File buildDefaultAzanChimeWav(Context context) {
         try {
-            File wavFile = new File(context.getCacheDir(), "hijaz_madinah_call.wav");
+            File wavFile = new File(context.getCacheDir(), "default_azan_call.wav");
             if (wavFile.exists() && wavFile.length() > 10000) return wavFile;
 
             int sampleRate = 22050;

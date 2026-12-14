@@ -1,1 +1,1 @@
-# ProGuard rules for AzanBeniSuef Pro v5
+# ProGuard rules for AzanBeniSuef Pro v6

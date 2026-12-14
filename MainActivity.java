@@ -11,6 +11,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.hardware.GeomagneticField;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -21,6 +22,7 @@ import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
+import android.view.KeyEvent;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -39,6 +41,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity implements SensorEventListener {
 
@@ -46,12 +49,15 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private WebView webView;
 
     private SensorManager sensorManager;
+    private Sensor rotationVectorSensor;
     private Sensor accelerometer;
     private Sensor magnetometer;
-    private final float[] lastAccel = new float[3];
-    private final float[] lastMag = new float[3];
+    private final float[] filteredAccel = new float[3];
+    private final float[] filteredMag = new float[3];
     private boolean hasAccel = false;
     private boolean hasMag = false;
+    private boolean usingRotationVector = false;
+    private int sensorAccuracy = SensorManager.SENSOR_STATUS_ACCURACY_HIGH;
     private long lastCompassPushMillis = 0L;
 
     private final ActivityResultLauncher<Intent> audioPickerLauncher =
@@ -72,6 +78,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
         sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         if (sensorManager != null) {
+            rotationVectorSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
             accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
             magnetometer = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
         }
@@ -98,6 +105,21 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         webView.loadUrl("file:///android_asset/index.html");
     }
 
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int keyCode = event.getKeyCode();
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if (PrayerWidgetProvider.isAzanPlaying()) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    PrayerWidgetProvider.stopAzanAudio(this);
+                    Toast.makeText(this, "تم إيقاف صوت الأذان", Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
     private void copySelectedAzanFile(Uri uri) {
         new Thread(() -> {
             try {
@@ -112,7 +134,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                     }
                 }
                 runOnUiThread(() -> {
-                    Toast.makeText(this, "تم حفظ ملف أذان الشيخ محمد قصاص بنجاح ✓", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "تم حفظ صوت الأذان بنجاح ✓", Toast.LENGTH_LONG).show();
                     if (webView != null) {
                         webView.evaluateJavascript("if(window.onAzanFileUpdated) window.onAzanFileUpdated();", null);
                     }
@@ -156,11 +178,18 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         super.onResume();
         PrayerWidgetProvider.refreshAllWidgets(this);
         if (sensorManager != null) {
-            if (accelerometer != null) {
-                sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI);
+            if (rotationVectorSensor != null) {
+                usingRotationVector = sensorManager.registerListener(
+                        this, rotationVectorSensor, SensorManager.SENSOR_DELAY_GAME
+                );
             }
-            if (magnetometer != null) {
-                sensorManager.registerListener(this, magnetometer, SensorManager.SENSOR_DELAY_UI);
+            if (!usingRotationVector) {
+                if (accelerometer != null) {
+                    sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_GAME);
+                }
+                if (magnetometer != null) {
+                    sensorManager.registerListener(this, magnetometer, SensorManager.SENSOR_DELAY_GAME);
+                }
             }
         }
         if (webView != null) {
@@ -176,35 +205,91 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
     }
 
+    private double getMagneticDeclination() {
+        try {
+            SharedPreferences prefs = getSharedPreferences(PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+            double lat = Double.longBitsToDouble(
+                    prefs.getLong("lat", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LAT))
+            );
+            double lng = Double.longBitsToDouble(
+                    prefs.getLong("lng", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LNG))
+            );
+            GeomagneticField geo = new GeomagneticField(
+                    (float) lat, (float) lng, 0f, System.currentTimeMillis()
+            );
+            return geo.getDeclination();
+        } catch (Exception e) {
+            return 4.5; // متوسط الانحراف المغناطيسي في مصر
+        }
+    }
+
     @Override
     public void onSensorChanged(SensorEvent event) {
-        if (event.sensor.getType() == Sensor.TYPE_ACCELEROMETER) {
-            System.arraycopy(event.values, 0, lastAccel, 0, 3);
-            hasAccel = true;
+        if (webView == null) return;
+
+        float[] rotationMatrix = new float[9];
+        boolean matrixReady = false;
+
+        if (event.sensor.getType() == Sensor.TYPE_ROTATION_VECTOR) {
+            SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values);
+            matrixReady = true;
+        } else if (event.sensor.getType() == Sensor.TYPE_ACCELEROMETER) {
+            final float alpha = 0.15f;
+            if (!hasAccel) {
+                System.arraycopy(event.values, 0, filteredAccel, 0, 3);
+                hasAccel = true;
+            } else {
+                for (int i = 0; i < 3; i++) {
+                    filteredAccel[i] += alpha * (event.values[i] - filteredAccel[i]);
+                }
+            }
         } else if (event.sensor.getType() == Sensor.TYPE_MAGNETIC_FIELD) {
-            System.arraycopy(event.values, 0, lastMag, 0, 3);
-            hasMag = true;
+            final float alpha = 0.15f;
+            if (!hasMag) {
+                System.arraycopy(event.values, 0, filteredMag, 0, 3);
+                hasMag = true;
+            } else {
+                for (int i = 0; i < 3; i++) {
+                    filteredMag[i] += alpha * (event.values[i] - filteredMag[i]);
+                }
+            }
         }
-        if (hasAccel && hasMag && webView != null) {
+
+        if (!matrixReady && hasAccel && hasMag) {
+            float[] inc = new float[9];
+            matrixReady = SensorManager.getRotationMatrix(rotationMatrix, inc, filteredAccel, filteredMag);
+        }
+
+        if (matrixReady) {
             long now = System.currentTimeMillis();
-            if (now - lastCompassPushMillis < 90L) return;
+            if (now - lastCompassPushMillis < 50L) return;
             lastCompassPushMillis = now;
 
-            float[] r = new float[9];
-            float[] i = new float[9];
-            if (SensorManager.getRotationMatrix(r, i, lastAccel, lastMag)) {
-                float[] orientation = new float[3];
-                SensorManager.getOrientation(r, orientation);
-                double azimuthDeg = Math.toDegrees(orientation[0]);
-                if (azimuthDeg < 0) azimuthDeg += 360.0;
-                final int heading = (int) Math.round(azimuthDeg) % 360;
-                webView.evaluateJavascript("if(window.onNativeCompass) window.onNativeCompass(" + heading + ");", null);
+            // حساب الاتجاه المقاوم للميلان (Tilt-compensated azimuth)
+            double azimuthRad;
+            if (Math.abs(rotationMatrix[8]) > 0.65f) {
+                // الهاتف في وضع أفقي: إسقاط الحافة العلوية للهاتف (محور Y)
+                azimuthRad = Math.atan2(rotationMatrix[1], rotationMatrix[4]);
+            } else {
+                // الهاتف مائل بزاوية حادة: إسقاط ظهر الهاتف (-محور Z)
+                azimuthRad = Math.atan2(-rotationMatrix[2], -rotationMatrix[5]);
             }
+
+            double magneticHeading = Math.toDegrees(azimuthRad);
+            double trueHeading = (magneticHeading + getMagneticDeclination() + 360.0) % 360.0;
+
+            String js = String.format(Locale.US,
+                    "if(window.onNativeCompass) window.onNativeCompass(%.2f, %d);",
+                    trueHeading, sensorAccuracy);
+            webView.evaluateJavascript(js, null);
         }
     }
 
     @Override
     public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        if (sensor.getType() == Sensor.TYPE_ROTATION_VECTOR || sensor.getType() == Sensor.TYPE_MAGNETIC_FIELD) {
+            sensorAccuracy = accuracy;
+        }
     }
 
     private class WidgetBridge {
@@ -223,22 +308,6 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                     .putLong("lat", Double.doubleToRawLongBits(lat))
                     .putLong("lng", Double.doubleToRawLongBits(lng))
                     .apply();
-            PrayerWidgetProvider.refreshAllWidgets(appContext);
-        }
-
-        @JavascriptInterface
-        public int getAsrMethod() {
-            SharedPreferences prefs = appContext.getSharedPreferences(
-                    PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
-            return prefs.getInt(PrayerWidgetProvider.KEY_ASR_FACTOR, 1);
-        }
-
-        @JavascriptInterface
-        public void setAsrMethod(int factor) {
-            int safeFactor = (factor == 2) ? 2 : 1;
-            SharedPreferences prefs = appContext.getSharedPreferences(
-                    PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
-            prefs.edit().putInt(PrayerWidgetProvider.KEY_ASR_FACTOR, safeFactor).apply();
             PrayerWidgetProvider.refreshAllWidgets(appContext);
         }
 
@@ -326,9 +395,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
         @JavascriptInterface
         public void testAzanSound() {
-            PrayerWidgetProvider.playMadinahAzan(appContext);
+            PrayerWidgetProvider.playAzanAudio(appContext);
             runOnUiThread(() -> Toast.makeText(MainActivity.this,
-                    "جاري تشغيل أذان المدينة المنورة (الشيخ محمد قصاص)...",
+                    "جاري تشغيل صوت الأذان (اضغط أزرار الصوت للإيقاف)...",
                     Toast.LENGTH_SHORT).show());
         }
 
@@ -392,9 +461,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 Vibrator v = (Vibrator) appContext.getSystemService(Context.VIBRATOR_SERVICE);
                 if (v != null && v.hasVibrator()) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        v.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE));
+                        v.vibrate(VibrationEffect.createOneShot(22, VibrationEffect.DEFAULT_AMPLITUDE));
                     } else {
-                        v.vibrate(25);
+                        v.vibrate(22);
                     }
                 }
             } catch (Exception ignored) {

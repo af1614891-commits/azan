@@ -7,7 +7,7 @@
 
     <!-- الخلفية الليلية الفاخرة -->
     <path
-        android:fillColor="#140F26"
+        android:fillColor="#151029"
         android:pathData="M0,0h108v108h-108z" />
 
     <!-- إطار زخرفي خارجي مذهب -->
@@ -15,65 +15,74 @@
         android:fillColor="#00000000"
         android:strokeColor="#D4AF37"
         android:strokeWidth="2.2"
-        android:pathData="M14,14H94V94H14Z" />
+        android:pathData="M13,13H95V95H13Z" />
     <path
         android:fillColor="#00000000"
         android:strokeColor="#6D4C9E"
         android:strokeWidth="1.2"
-        android:pathData="M18,18H90V90H18Z" />
+        android:pathData="M17,17H91V91H17Z" />
 
     <!-- زخارف هندسية في الزوايا -->
     <path
-        android:fillColor="#261B47"
-        android:pathData="M18,18L36,18L18,36Z M90,18L72,18L90,36Z M18,90L36,90L18,72Z M90,90L72,90L90,72Z" />
+        android:fillColor="#281C4A"
+        android:pathData="M17,17L37,17L17,37Z M91,17L71,17L91,37Z M17,91L37,91L17,71Z M91,91L71,91L91,71Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8B68C7"
+        android:strokeWidth="0.9"
+        android:pathData="M17,27L27,17 M91,27L81,17 M17,81L27,91 M91,81L81,91" />
 
     <!-- قوس المحراب الخارجي الذهبي -->
     <path
-        android:fillColor="#D4AF37"
-        android:pathData="M26,88V56C26,47 33,43 33,36C33,26 44,20 54,15C64,20 75,26 75,36C75,43 82,47 82,56V88H26Z" />
+        android:fillColor="#E0B84C"
+        android:pathData="M25,89V56C25,47 32.5,43 32.5,35.5C32.5,25.5 43.5,19.5 54,14.5C64.5,19.5 75.5,25.5 75.5,35.5C75.5,43 83,47 83,56V89H25Z" />
 
     <!-- جوف المحراب الليلي المرصع بالنجوم -->
     <path
-        android:fillColor="#0E0A1C"
-        android:pathData="M30,86V56.5C30,49 36.5,45 36.5,37.5C36.5,29 45.5,23.5 54,19C62.5,23.5 71.5,29 71.5,37.5C71.5,45 78,49 78,56.5V86H30Z" />
+        android:fillColor="#0D091B"
+        android:pathData="M29.5,87V56.5C29.5,48.8 36,44.8 36,37.2C36,28.8 45.2,23.2 54,18.8C62.8,23.2 72,28.8 72,37.2C72,44.8 78.5,48.8 78.5,56.5V87H29.5Z" />
 
     <!-- نجوم متلألئة داخل المحراب -->
     <path
         android:fillColor="#FDE68A"
-        android:pathData="M41,38a1.2,1.2 0 1,0 2.4,0a1.2,1.2 0 1,0 -2.4,0M65,43a1.1,1.1 0 1,0 2.2,0a1.1,1.1 0 1,0 -2.2,0M38,54a1,1 0 1,0 2,0a1,1 0 1,0 -2,0M68,57a1,1 0 1,0 2,0a1,1 0 1,0 -2,0" />
+        android:pathData="M40.5,37.5a1.2,1.2 0 1,0 2.4,0a1.2,1.2 0 1,0 -2.4,0M65.5,42.5a1.1,1.1 0 1,0 2.2,0a1.1,1.1 0 1,0 -2.2,0M37.5,54a1,1 0 1,0 2,0a1,1 0 1,0 -2,0M68.5,57a1,1 0 1,0 2,0a1,1 0 1,0 -2,0" />
 
-    <!-- الهلال الذهبي في أعلى المحراب -->
+    <!-- الهلال الذهبي المتوهج في أعلى المحراب -->
     <path
         android:fillColor="#FBBF24"
-        android:pathData="M55,25c-4.4,0 -8,3.6 -8,8s3.6,8 8,8c1.8,0 3.4,-0.6 4.7,-1.5c-0.9,0.4 -1.9,0.6 -2.9,0.6c-3.8,0 -6.8,-3 -6.8,-6.8s3,-6.8 6.8,-6.8c1,0 2,0.2 2.9,0.6C58.4,25.6 56.8,25 55,25z" />
+        android:pathData="M55,24.5c-4.4,0 -8,3.6 -8,8s3.6,8 8,8c1.8,0 3.4,-0.6 4.7,-1.5c-0.9,0.4 -1.9,0.6 -2.9,0.6c-3.8,0 -6.8,-3 -6.8,-6.8s3,-6.8 6.8,-6.8c1,0 2,0.2 2.9,0.6C58.4,25.1 56.8,24.5 55,24.5z" />
 
-    <!-- منارة المسجد النبوي داخل المحراب -->
+    <!-- المنارة الذهبية داخل المحراب -->
     <path
-        android:fillColor="#F5D061"
-        android:pathData="M54,43L52.5,47H55.5Z" />
-    <path
-        android:fillColor="#E5C158"
-        android:pathData="M51,47H57V53H51Z" />
-    <path
-        android:fillColor="#B89230"
-        android:pathData="M49,53H59V55.5H49Z" />
-    <path
-        android:fillColor="#F5D061"
-        android:pathData="M50,55.5H58V67H50Z" />
-    <path
-        android:fillColor="#B89230"
-        android:pathData="M48,67H60V69.5H48Z" />
+        android:fillColor="#F7D56B"
+        android:pathData="M54,42.5L52.3,46.8H55.7Z" />
     <path
         android:fillColor="#E5C158"
-        android:pathData="M48.5,69.5H59.5V84H48.5Z" />
+        android:pathData="M50.8,46.8H57.2V53H50.8Z" />
+    <path
+        android:fillColor="#B89230"
+        android:pathData="M48.8,53H59.2V55.5H48.8Z" />
+    <path
+        android:fillColor="#F7D56B"
+        android:pathData="M49.8,55.5H58.2V67H49.8Z" />
+    <path
+        android:fillColor="#B89230"
+        android:pathData="M47.8,67H60.2V69.5H47.8Z" />
+    <path
+        android:fillColor="#E5C158"
+        android:pathData="M48.2,69.5H59.8V85H48.2Z" />
 
     <!-- التموجات الصوتية للأذان أسفل المحراب -->
     <path
         android:fillColor="#FBBF24"
-        android:pathData="M36,78h2v6h-2zM40,75h2v10h-2zM44,72h2v14h-2zM62,72h2v14h-2zM66,75h2v10h-2zM70,78h2v6h-2z" />
+        android:pathData="M35.5,79h2v6h-2zM39.5,76h2v10h-2zM43.5,73h2v14h-2zM62.5,73h2v14h-2zM66.5,76h2v10h-2zM70.5,79h2v6h-2z" />
 
-    <!-- شارة PRO الذهبية في الأعلى -->
+    <!-- شارة PRO الذهبية في الأعلى يمين -->
     <path
         android:fillColor="#FBBF24"
-        android:pathData="M73,16h16a3,3 0 0,1 3,3v5a3,3 0 0,1 -3,3h-16a3,3 0 0,1 -3,-3v-5a3,3 0 0,1 3,-3z" />
+        android:pathData="M71,15.5h18a3,3 0 0,1 3,3v5.5a3,3 0 0,1 -3,3h-18a3,3 0 0,1 -3,-3v-5.5a3,3 0 0,1 3,-3z" />
+    <!-- حروف PRO داخل الشارة -->
+    <path
+        android:fillColor="#140F26"
+        android:pathData="M72.5,18.2h2.3c1.1,0 1.8,0.6 1.8,1.6c0,1 -0.7,1.6 -1.8,1.6h-1.1v2.6h-1.2V18.2zM73.7,20.4h0.9c0.5,0 0.8,-0.2 0.8,-0.6c0,-0.4 -0.3,-0.6 -0.8,-0.6h-0.9V20.4z M78,18.2h2.4c1.1,0 1.8,0.6 1.8,1.5c0,0.7 -0.4,1.2 -1,1.4l1.2,2.9h-1.3l-1,-2.7h-0.9v2.7H78V18.2zM79.2,20.3h1c0.5,0 0.8,-0.2 0.8,-0.6c0,-0.4 -0.3,-0.6 -0.8,-0.6h-1V20.3z M86.3,18.1c1.7,0 2.8,1.2 2.8,3c0,1.8 -1.1,3 -2.8,3c-1.7,0 -2.8,-1.2 -2.8,-3C83.5,19.3 84.6,18.1 86.3,18.1zM86.3,19.2c-0.9,0 -1.5,0.7 -1.5,1.9c0,1.1 0.6,1.9 1.5,1.9c0.9,0 1.5,-0.7 1.5,-1.9C87.8,19.9 87.2,19.2 86.3,19.2z" />
 </vector>
