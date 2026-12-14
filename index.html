@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta name="app-ui-version" content="14">
+  <meta name="app-ui-version" content="16">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0B0914" />
@@ -658,13 +658,13 @@
           <div class="azan-library-box" id="azanLibraryBox">
             <div class="azan-library-title">
               <span>🕌 قائمة أصوات الأذان المدمجة</span>
-              <span class="pill-on" id="azanFileStatus">الأذان الأساسي ✓</span>
+              <span class="pill-on" id="azanFileStatus">محمد قصاص (الكامل) ✓</span>
             </div>
 
             <div class="azan-option-card selected" data-azan-id="default" role="button" tabindex="0">
               <div class="azan-opt-info">
-                <div class="azan-opt-name">الأذان الأساسي (المختار)</div>
-                <div class="azan-opt-sub">مدمج • الصوت الافتراضي للتطبيق</div>
+                <div class="azan-opt-name">أذان الشيخ محمد قصاص (الكامل)</div>
+                <div class="azan-opt-sub">الافتراضي الأساسي • مدمج (03:11)</div>
               </div>
               <div class="azan-opt-actions">
                 <span class="pill-on azan-selected-pill">مُختار ✓</span>
@@ -675,22 +675,11 @@
             <div class="azan-option-card" data-azan-id="akher_nedaa" role="button" tabindex="0">
               <div class="azan-opt-info">
                 <div class="azan-opt-name">أذان آخر نداء <span class="badge-new">جديد</span></div>
-                <div class="azan-opt-sub">مدمج • نداء خاشع مميز</div>
+                <div class="azan-opt-sub">نداء خاشع مميز • مدمج (01:34)</div>
               </div>
               <div class="azan-opt-actions">
                 <span class="pill-on azan-selected-pill hidden">مُختار ✓</span>
                 <button type="button" class="azan-preview-btn" data-preview-id="akher_nedaa">▶️ استماع</button>
-              </div>
-            </div>
-
-            <div class="azan-option-card" data-azan-id="qassas" role="button" tabindex="0">
-              <div class="azan-opt-info">
-                <div class="azan-opt-name">أذان الشيخ محمد قصاص</div>
-                <div class="azan-opt-sub">مدمج • صوت وأداء مميز</div>
-              </div>
-              <div class="azan-opt-actions">
-                <span class="pill-on azan-selected-pill hidden">مُختار ✓</span>
-                <button type="button" class="azan-preview-btn" data-preview-id="qassas">▶️ استماع</button>
               </div>
             </div>
 
@@ -711,7 +700,7 @@
             <span class="pill-on">اختيار ملف</span>
           </button>
           <button class="row-btn hidden" id="restoreAzanBtn" type="button">
-            <span>🔄 العودة إلى الأذان الأساسي</span>
+            <span>🔄 العودة إلى أذان الشيخ محمد قصاص (الكامل)</span>
             <span class="pill-on">الافتراضي</span>
           </button>
           <div class="hint-text">
@@ -770,7 +759,7 @@
           </button>
           <button class="row-btn" id="openReleasesBtn" type="button">
             <span>📦 تحميل أحدث ملف APK من GitHub</span>
-            <span class="pill-on">v14.0</span>
+            <span class="pill-on">v16.0</span>
           </button>
           <div style="font-size:0.75rem;color:var(--muted);line-height:1.5;padding:2px 4px;">
             يتحدث التطبيق تلقائياً عند رفع أي تعديل على GitHub بدون الحاجة لإعادة التثبيت، ومع التوقيع الدائم يقبل أي تحديث APK فوق النسخة الحالية مباشرة.
@@ -1610,9 +1599,8 @@
     });
 
     const AZAN_NAMES_MAP = {
-      default: "الأذان الأساسي ✓",
+      default: "محمد قصاص (الكامل) ✓",
       akher_nedaa: "أذان آخر نداء ✓",
-      qassas: "الشيخ محمد قصاص ✓",
       custom: "صوت مخصص ✓"
     };
 
@@ -1638,7 +1626,7 @@
         customCard.classList.toggle("hidden", !hasCustom);
       }
       if (el) {
-        el.textContent = AZAN_NAMES_MAP[selectedId] || "الأذان الأساسي ✓";
+        el.textContent = AZAN_NAMES_MAP[selectedId] || "محمد قصاص (الكامل) ✓";
       }
       if (restoreBtn) {
         restoreBtn.classList.toggle("hidden", selectedId === "default");
@@ -1657,6 +1645,10 @@
     window.onAzanFileUpdated = updateAzanFileBadge;
     updateAzanFileBadge();
 
+    function warnApkUpgradeNeeded() {
+      alert("لتشغيل صوت «أذان آخر نداء» الجديد، يجب تحميل وتثبيت ملف الـ APK الجديد (v16) من صفحة GitHub Actions أولاً — التحديث الهوائي يحدّث الواجهة فقط ولا ينقل ملفات الصوت.");
+    }
+
     document.querySelectorAll(".azan-option-card").forEach((card) => {
       card.addEventListener("click", (e) => {
         if (e.target && e.target.closest(".azan-preview-btn")) return;
@@ -1666,6 +1658,7 @@
           window.AndroidBridge.selectBuiltInAzan(azanId);
         } else {
           updateAzanFileBadge();
+          warnApkUpgradeNeeded();
         }
       });
     });
@@ -1679,6 +1672,7 @@
           window.AndroidBridge.previewBuiltInAzan(azanId);
         } else {
           updateAzanFileBadge();
+          warnApkUpgradeNeeded();
         }
       });
     });
