@@ -312,6 +312,12 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         return new File(context.getFilesDir(), "custom_azan_audio.mp3");
     }
 
+    public static File getOtaAzanFile(Context context, String azanId) {
+        String safeId = (azanId == null ? "" : azanId.replaceAll("[^a-zA-Z0-9_-]", ""));
+        if (safeId.isEmpty()) safeId = "unknown";
+        return new File(context.getFilesDir(), "ota_azan_" + safeId + ".mp3");
+    }
+
     public static String getSelectedAzanId(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String id = prefs.getString(KEY_SELECTED_AZAN, AZAN_ID_DEFAULT);
@@ -322,7 +328,11 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
             }
             return AZAN_ID_DEFAULT;
         }
-        if (AZAN_ID_AKHER_NEDAA.equals(id)) {
+        if (AZAN_ID_DEFAULT.equals(id) || AZAN_ID_AKHER_NEDAA.equals(id)) {
+            return id;
+        }
+        File otaFile = getOtaAzanFile(context, id);
+        if (otaFile.exists() && otaFile.length() > 4096L) {
             return id;
         }
         return AZAN_ID_DEFAULT;
@@ -374,6 +384,13 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
                 File savedFile = getSavedAzanFile(appCtx);
                 if (savedFile.exists() && savedFile.length() > 4096L) {
                     if (startMediaPlayerFromSource(appCtx, savedFile.getAbsolutePath())) {
+                        return;
+                    }
+                }
+            } else if (!AZAN_ID_DEFAULT.equals(selectedId) && !AZAN_ID_AKHER_NEDAA.equals(selectedId)) {
+                File otaFile = getOtaAzanFile(appCtx, selectedId);
+                if (otaFile.exists() && otaFile.length() > 4096L) {
+                    if (startMediaPlayerFromSource(appCtx, otaFile.getAbsolutePath())) {
                         return;
                     }
                 }

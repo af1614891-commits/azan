@@ -233,7 +233,7 @@ public class MainActivity extends AppCompatActivity {
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(7000);
-            conn.setReadTimeout(7000);
+            conn.setReadTimeout(20000);
             conn.setUseCaches(false);
             conn.setRequestProperty("Cache-Control", "no-cache");
             if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
@@ -543,6 +543,26 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public boolean syncOtaAzanBase64(String azanId, String base64Audio) {
+            try {
+                if (azanId == null || azanId.trim().isEmpty() || base64Audio == null || base64Audio.length() < 4096) {
+                    return false;
+                }
+                String safeId = azanId.replaceAll("[^a-zA-Z0-9_-]", "");
+                if (safeId.isEmpty()) return false;
+                File outFile = PrayerWidgetProvider.getOtaAzanFile(appContext, safeId);
+                byte[] decoded = android.util.Base64.decode(base64Audio, android.util.Base64.DEFAULT);
+                if (decoded == null || decoded.length < 4096) return false;
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write(decoded);
+                }
+                return outFile.exists() && outFile.length() > 4096L;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
         public void selectBuiltInAzan(String azanId) {
             String normalized = PrayerWidgetProvider.AZAN_ID_DEFAULT;
             String label = "أذان الشيخ محمد قصاص (الكامل)";
@@ -554,6 +574,12 @@ public class MainActivity extends AppCompatActivity {
                 if (f.exists() && f.length() > 4096L) {
                     normalized = PrayerWidgetProvider.AZAN_ID_CUSTOM;
                     label = "صوت مخصص من الهاتف";
+                }
+            } else if (azanId != null && !azanId.isEmpty() && !PrayerWidgetProvider.AZAN_ID_DEFAULT.equals(azanId)) {
+                File ota = PrayerWidgetProvider.getOtaAzanFile(appContext, azanId);
+                if (ota.exists() && ota.length() > 4096L) {
+                    normalized = azanId.replaceAll("[^a-zA-Z0-9_-]", "");
+                    label = "أذان محمّل تلقائياً";
                 }
             }
 
