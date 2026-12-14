@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+  <meta name="app-ui-version" content="12">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0B0914" />
@@ -620,6 +621,23 @@
               <option value="1">+1 يوم</option>
               <option value="2">+2 يوم</option>
             </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">🔄 التحديث التلقائي من GitHub (OTA)</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="row-btn" id="checkOtaBtn" type="button">
+            <span>✨ التحقق من تحديثات الواجهة الآن</span>
+            <span class="pill-on">تلقائي ✓</span>
+          </button>
+          <button class="row-btn" id="openReleasesBtn" type="button">
+            <span>📦 تحميل أحدث ملف APK من GitHub</span>
+            <span class="pill-on">v12.0</span>
+          </button>
+          <div style="font-size:0.75rem;color:var(--muted);line-height:1.5;padding:2px 4px;">
+            يتحدث التطبيق تلقائياً عند رفع أي تعديل على GitHub بدون الحاجة لإعادة التثبيت، ومع التوقيع الدائم يقبل أي تحديث APK فوق النسخة الحالية مباشرة.
           </div>
         </div>
       </div>
@@ -1570,7 +1588,22 @@
       const val = citySelect.value;
       if (val === "gps") return;
       currentCity = CITIES[Number(val)];
-      syncWidget();
+  
+    document.getElementById("checkOtaBtn").addEventListener("click", () => {
+      if (window.AndroidBridge && typeof window.AndroidBridge.checkOtaUpdateNow === "function") {
+        window.AndroidBridge.checkOtaUpdateNow();
+      }
+    });
+    document.getElementById("openReleasesBtn").addEventListener("click", () => {
+      const releasesUrl = "https://github.com/af1614891-commits/azan/releases";
+      if (window.AndroidBridge && typeof window.AndroidBridge.openUrlExternal === "function") {
+        window.AndroidBridge.openUrlExternal(releasesUrl);
+      } else {
+        window.open(releasesUrl, "_blank");
+      }
+    });
+
+    syncWidget();
       render();
     });
 

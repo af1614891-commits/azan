@@ -2,6 +2,52 @@ plugins {
     id 'com.android.application'
 }
 
+def permanentKeystoreFile = layout.buildDirectory.file("signing/mawaqit_permanent.jks").get().asFile
+if (!permanentKeystoreFile.exists()) {
+    permanentKeystoreFile.parentFile.mkdirs()
+    String ksB64 =
+                "/u3+7QAAAAIAAAABAAAAAQALbWF3YXFpdF9rZXkAAAGidJy6tAAABP8wggT7MAwGCisGAQQBKgIR" +
+                "AQEEggTpsI+BzgCpk4r0SD820fdDtmNFzMZpbI+C9G+z/UZaKLA3kssKIPa6LWSA4YvkWVAhuUbL" +
+                "4hRYESmj0BE3Yqb+A4nLOKQTPsQMreW0sUTr8LsY7KptMh3S+QcQWTNDLFrzQLPELC27QuK7+IZg" +
+                "cWQeqQBlWu3foKI6QH2gvcO6R3zt3I8ieoIzDhrQqed4/rSQy/qzt/KI56dsPZ5XSqIxn/YAWKJE" +
+                "qb51kqJBVvVX2Tb6SIPgPg2uCGBMwlgNVBbhPpJ5hSt7IESvIzEMLgpQ0xJ0KK3TTQ/Aqf53aGN0" +
+                "JWkdcskvLZoU1oO7fUAd+H+AheBLBghMYzYSNU9NXj0g197eBrdGNiPy1BKq6lSkGhr/eR6MdSuZ" +
+                "cfle3hezYxIMOa7BH1fkcvtGdWW3wCxDWc1zyL+kkm3dhFvCcSzwYggK6cj6IZKBZAJk2Zw5bgbe" +
+                "hu4HGdUJ7aXgS9DaoT0Vz4FU2DKJVnaQSQ2+6YmDPzOldGfwxNIaQ18pSgCC33xyv+FARS1FMY+u" +
+                "HNR6PR/twDm1WFdJWRtUv3Ev/xFDNYUwiYygPmurZsAX5cdfTj7UVJtvRSEDeSzlBxyj04t+0lYP" +
+                "+9ELybPiTvYzTVpgrbwuh/zUBvvYSkccP10AV0a/4vijNdARqRUHs3gKocOkEr1teoh1vt8GGnQG" +
+                "GqoNQDivYH4mAuxn4qBxfEYnLMX9j/LceLmR2qLPFG6zzSN6b/91D3OLldeFuBsEcsf0OMz+N0je" +
+                "AFJKZ5EJw58X5UDWLCVyFN7psUFCAOkzFWlZPHvhNtx+cuabOjtLDvXyYJkOHQf6/QHPlVBQ+cAO" +
+                "J/S7CZWe9vcB8zeuLHw4+VQyJa7hBOPtx7OlNo6EqVtQii4YDWbcm12lbUY3UX/A+ICTHePgDAqm" +
+                "xu1jrCR6j86Verowr45yiFGRkOMIy7+ixhEeeSijTZVDk049nWV10VxNVbHOpCCceF7YBCQFTHLL" +
+                "CA+JZ1Y7WTD364clTSh6n0GZLRb6H3TECzgb9Nx9Ie7hg3A5k7jTzZwOGvloE4wWh7kW2iQiu1Fy" +
+                "z4Np2rIOWjmNAFX6qjg+0bxqGPqIo9HGwXXN97GeG/VFvtOdtiLXOuMES9z/nlhVuR3p5BrNoMR+" +
+                "s2zVZ0gwxP12o+82olCWwOUM1j4m4ij4rToWPWkVL8hyhbkz6eXaAk8+hwp7JVEUlRNr+kkhsdWy" +
+                "WMpSi3bBbjqs+0aNGkvjpBfOkyyAvUYjJLUG1bu0OAMq1Oa+YWKzuVH5Qo2ITWVFLGqGESUQnora" +
+                "nDHnyvMfw/WTkUTr1t9ZIEioxoFpzBMuVDs2WoDQr8JPmYn7iGvfJCW2/2DwA8udswZ9ZRSJE0Wl" +
+                "FTnHa5wEyRx3Z8Hlva57bEL7Bv3puAbSLe1shjh3ALf1gYmwSCjhOFszpQnRyo0OOiIXEJqOQBq3" +
+                "EEi2Ml5+5TBXWncKGp8vYxCuHK3CIYImb8xETokcNr36csX4wpdB0aMwI2SH2tY7txvo/r1T1Oao" +
+                "dALDXGo7MW7E1E3Ra1HEgJA67/PUlyqkd9v9e1ZfUoD+ChWwupPegg7bfnh2GNl7C0onxS7HwmVn" +
+                "JV1mPpTBqr3hHqGjQN6i0h1M6qg+NAcJUWJdZ5sc5uj9WGs89/i1tL6MZqG3dSsx5g4VQ/dwPtzD" +
+                "Mky04/ehgimUAAAAAQAFWC41MDkAAANiMIIDXjCCAkagAwIBAgIJAN0L4Rgohxq5MA0GCSqGSIb3" +
+                "DQEBCwUAMFwxCzAJBgNVBAYTAkVHMREwDwYDVQQHEwhCZW5pU3VlZjEQMA4GA1UEChMHTWF3YXFp" +
+                "dDEPMA0GA1UECxMGTW9iaWxlMRcwFQYDVQQDEw5NYXdhcWl0QWxTYWxhaDAgFw0yNjEyMTQxMjUy" +
+                "MzhaGA8yMTI2MTEyMDEyNTIzOFowXDELMAkGA1UEBhMCRUcxETAPBgNVBAcTCEJlbmlTdWVmMRAw" +
+                "DgYDVQQKEwdNYXdhcWl0MQ8wDQYDVQQLEwZNb2JpbGUxFzAVBgNVBAMTDk1hd2FxaXRBbFNhbGFo" +
+                "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAz4HG8xOhHrPU6d6xOkL3x9nMfR3FSyCo" +
+                "tPdS9kNrfDMlHFUZGgRBy18CejNQLtoPyCEFv7MxKq2GoVNVeAIiODsRlmWfDAdtGp+b8QBcb62t" +
+                "catSvWyy5p2Lj8U0pgIonfE6mlEVmeuINSmVrZZIOewt+pMQLnUtZOc6bM6UZEfwpFlnY7IKUIBh" +
+                "dfQfyTJSFsBZP2fnirOLUsMZ256Xtpa0KaSqOcWPO4Lx5NcOWMQlHMrQxBT5bq9ud8kE0eyRxevI" +
+                "LROg+jBaLKr/Q4+IRErJuBbNxpuraduzoaL3GYq+3YgpstLWcqMFPyGsoz6/T1E+xzDg5ZwtZCZ0" +
+                "CTijXQIDAQABoyEwHzAdBgNVHQ4EFgQUJa39eOiMBdLh3/1Jo1bTsUKKmYkwDQYJKoZIhvcNAQEL" +
+                "BQADggEBAHVG5CVAB9HQxhSPPPTPpA78LFOmLwjpdyfZgHGPIIUiQDdvsbN7pN2pAaCLwucc1FP9" +
+                "fEkL0tTOQvFcf097xGjQj6UTik2k/07aFOYJSABsnVtdW/xx+n+f3TWn7GL+GGEAm+bYDkKHz7V3" +
+                "OFjuxkOzi/jPuFiDthnq56bsYwU9Klbvnx7cBgqCKKWyoOy8g3bt8T4AWLg/X0qKkD6KZd6Wn6Sg" +
+                "m6lBo7vJHAOTnt5ZrC61S7oe60UwATZIieFpMeDKid4Wr6QdX35eZnIx+oUncXos2ujU6URbV936" +
+                "xDpGTt3gZ8m+NGG2/atkf78JMX4eixuQsPoUX+RI44NRtwlJZk8z2tcoJeXkyvjm4973I6tjwQ=="
+    permanentKeystoreFile.bytes = java.util.Base64.getDecoder().decode(ksB64)
+}
+
 android {
     namespace 'com.example.prayerwidget'
     compileSdk 34
@@ -10,12 +56,25 @@ android {
         applicationId "com.example.prayerwidget"
         minSdk 24
         targetSdk 34
-        versionCode 10
-        versionName "10.0-Pro"
+        versionCode 12
+        versionName "12.0-Pro"
+    }
+
+    signingConfigs {
+        permanent {
+            storeFile permanentKeystoreFile
+            storePassword "mawaqit_azan_pro"
+            keyAlias "mawaqit_key"
+            keyPassword "mawaqit_azan_pro"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig signingConfigs.permanent
+        }
         release {
+            signingConfig signingConfigs.permanent
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

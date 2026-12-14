@@ -31,16 +31,34 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MainActivity extends AppCompatActivity {
 
     private static final int PERMISSIONS_REQ_CODE = 101;
+    private static final String OTA_FILE_NAME = "ota_index.html";
+    private static final String[] OTA_REMOTE_URLS = {
+            "https://raw.githubusercontent.com/af1614891-commits/azan/main/index.html",
+            "https://af1614891-commits.github.io/azan/index.html"
+    };
+
     private WebView webView;
+    private volatile String currentLoadedHtmlHash = "";
+    private volatile int currentLoadedUiVersion = 0;
+    private volatile boolean otaCheckInProgress = false;
 
     private final ActivityResultLauncher<Intent> audioPickerLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -74,10 +92,233 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        webView.loadUrl("file:///android_asset/index.html");
+        loadInitialHtml();
+        checkForOtaUpdate(false);
 
         requestNeededPermissions();
         PrayerWidgetProvider.refreshAllWidgets(this);
+    }
+
+    private void loadInitialHtml() {
+        String bundledHtml = readBundledAssetHtml();
+        int bundledVer = extractUiVersion(bundledHtml);
+
+        File otaFile = new File(getFilesDir(), OTA_FILE_NAME);
+        String activeHtml = bundledHtml;
+
+        if (otaFile.exists() && otaFile.length() > 10_000L) {
+            String otaHtml = readFileUtf8(otaFile);
+            if (isValidAppHtml(otaHtml)) {
+                int otaVer = extractUiVersion(otaHtml);
+                if (otaVer >= bundledVer) {
+                    activeHtml = otaHtml;
+                } else {
+                    // Bundled APK is newer than cached OTA file; discard stale cache
+                    //noinspection ResultOfMethodCallIgnored
+                    otaFile.delete();
+                }
+            } else {
+                //noinspection ResultOfMethodCallIgnored
+                otaFile.delete();
+            }
+        }
+
+        currentLoadedUiVersion = extractUiVersion(activeHtml);
+        currentLoadedHtmlHash = sha256(activeHtml);
+
+        if (activeHtml != null && !activeHtml.isEmpty()) {
+            webView.loadDataWithBaseURL(
+                    "file:///android_asset/index.html",
+                    activeHtml,
+                    "text/html",
+                    "UTF-8",
+                    null
+            );
+        } else {
+            webView.loadUrl("file:///android_asset/index.html");
+        }
+    }
+
+    private void checkForOtaUpdate(final boolean userInitiated) {
+        if (otaCheckInProgress) return;
+        otaCheckInProgress = true;
+
+        new Thread(() -> {
+            try {
+                String remoteHtml = null;
+                for (String baseUrl : OTA_REMOTE_URLS) {
+                    remoteHtml = downloadTextWithTimeout(baseUrl + "?t=" + System.currentTimeMillis());
+                    if (isValidAppHtml(remoteHtml)) {
+                        break;
+                    }
+                    remoteHtml = null;
+                }
+
+                if (!isValidAppHtml(remoteHtml)) {
+                    if (userInitiated) {
+                        runOnUiThread(() -> Toast.makeText(
+                                MainActivity.this,
+                                "تعذر الاتصال بـ GitHub حالياً — تأكد من الإنترنت",
+                                Toast.LENGTH_SHORT
+                        ).show());
+                    }
+                    return;
+                }
+
+                int remoteVer = extractUiVersion(remoteHtml);
+                String remoteHash = sha256(remoteHtml);
+
+                if (remoteVer >= currentLoadedUiVersion && !remoteHash.equals(currentLoadedHtmlHash)) {
+                    File tmpFile = new File(getFilesDir(), OTA_FILE_NAME + ".tmp");
+                    File targetFile = new File(getFilesDir(), OTA_FILE_NAME);
+                    try (FileOutputStream fos = new FileOutputStream(tmpFile)) {
+                        fos.write(remoteHtml.getBytes(StandardCharsets.UTF_8));
+                    }
+                    if (targetFile.exists()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        targetFile.delete();
+                    }
+                    boolean renamed = tmpFile.renameTo(targetFile);
+                    if (!renamed) {
+                        try (FileOutputStream fos = new FileOutputStream(targetFile)) {
+                            fos.write(remoteHtml.getBytes(StandardCharsets.UTF_8));
+                        }
+                    }
+
+                    final String finalHtml = remoteHtml;
+                    currentLoadedUiVersion = remoteVer;
+                    currentLoadedHtmlHash = remoteHash;
+
+                    runOnUiThread(() -> {
+                        if (webView != null && !isFinishing()) {
+                            webView.loadDataWithBaseURL(
+                                    "file:///android_asset/index.html",
+                                    finalHtml,
+                                    "text/html",
+                                    "UTF-8",
+                                    null
+                            );
+                            Toast.makeText(
+                                    MainActivity.this,
+                                    "✨ تم تحديث التطبيق تلقائياً بأحدث تعديلات GitHub",
+                                    Toast.LENGTH_LONG
+                            ).show();
+                        }
+                    });
+                } else if (userInitiated) {
+                    runOnUiThread(() -> Toast.makeText(
+                            MainActivity.this,
+                            "التطبيق محدّث بالفعل على أحدث إصدار ✓",
+                            Toast.LENGTH_SHORT
+                    ).show());
+                }
+            } catch (Exception ignored) {
+                if (userInitiated) {
+                    runOnUiThread(() -> Toast.makeText(
+                            MainActivity.this,
+                            "تعذر التحقق من التحديثات حالياً",
+                            Toast.LENGTH_SHORT
+                    ).show());
+                }
+            } finally {
+                otaCheckInProgress = false;
+            }
+        }).start();
+    }
+
+    private String downloadTextWithTimeout(String urlStr) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(7000);
+            conn.setReadTimeout(7000);
+            conn.setUseCaches(false);
+            conn.setRequestProperty("Cache-Control", "no-cache");
+            if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                return null;
+            }
+            try (InputStream is = conn.getInputStream();
+                 BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+                StringBuilder sb = new StringBuilder();
+                char[] buf = new char[4096];
+                int n;
+                while ((n = reader.read(buf)) != -1) {
+                    sb.append(buf, 0, n);
+                }
+                return sb.toString();
+            }
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private String readBundledAssetHtml() {
+        try (InputStream is = getAssets().open("index.html");
+             BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            StringBuilder sb = new StringBuilder();
+            char[] buf = new char[4096];
+            int n;
+            while ((n = reader.read(buf)) != -1) {
+                sb.append(buf, 0, n);
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private String readFileUtf8(File file) {
+        try (InputStream is = new FileInputStream(file);
+             BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            StringBuilder sb = new StringBuilder();
+            char[] buf = new char[4096];
+            int n;
+            while ((n = reader.read(buf)) != -1) {
+                sb.append(buf, 0, n);
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private boolean isValidAppHtml(String html) {
+        if (html == null || html.length() < 10_000) return false;
+        String lower = html.toLowerCase();
+        return (lower.contains("<!doctype html") || lower.contains("<html"))
+                && lower.contains("</html>")
+                && html.contains("مواقيت الصلاة");
+    }
+
+    private int extractUiVersion(String html) {
+        if (html == null) return 0;
+        try {
+            Matcher m = Pattern.compile("app-ui-version["']\s+content=["'](\d+)["']").matcher(html);
+            if (m.find()) {
+                return Integer.parseInt(m.group(1));
+            }
+        } catch (Exception ignored) {
+        }
+        return 12;
+    }
+
+    private String sha256(String text) {
+        if (text == null) return "";
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(text.trim().getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder();
+            for (byte b : digest) {
+                hex.append(String.format("%02x", b));
+            }
+            return hex.toString();
+        } catch (Exception e) {
+            return String.valueOf(text.trim().hashCode());
+        }
     }
 
     @Override
@@ -162,6 +403,22 @@ public class MainActivity extends AppCompatActivity {
 
         WidgetBridge(Context context) {
             this.appContext = context.getApplicationContext();
+        }
+
+        @JavascriptInterface
+        public void checkOtaUpdateNow() {
+            checkForOtaUpdate(true);
+        }
+
+        @JavascriptInterface
+        public void openUrlExternal(String url) {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    startActivity(i);
+                } catch (Exception ignored) {
+                }
+            });
         }
 
         @JavascriptInterface
