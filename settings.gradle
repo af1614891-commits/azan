@@ -15,4 +15,4 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "AzanBeniSuef"
+rootProject.name = "MawaqitAlSalah"

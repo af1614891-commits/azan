@@ -11,11 +11,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.hardware.GeomagneticField;
-import android.hardware.Sensor;
-import android.hardware.SensorEvent;
-import android.hardware.SensorEventListener;
-import android.hardware.SensorManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -41,24 +36,11 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
-public class MainActivity extends AppCompatActivity implements SensorEventListener {
+public class MainActivity extends AppCompatActivity {
 
     private static final int PERMISSIONS_REQ_CODE = 101;
     private WebView webView;
-
-    private SensorManager sensorManager;
-    private Sensor rotationVectorSensor;
-    private Sensor accelerometer;
-    private Sensor magnetometer;
-    private final float[] filteredAccel = new float[3];
-    private final float[] filteredMag = new float[3];
-    private boolean hasAccel = false;
-    private boolean hasMag = false;
-    private boolean usingRotationVector = false;
-    private int sensorAccuracy = SensorManager.SENSOR_STATUS_ACCURACY_HIGH;
-    private long lastCompassPushMillis = 0L;
 
     private final ActivityResultLauncher<Intent> audioPickerLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -76,15 +58,10 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
-        if (sensorManager != null) {
-            rotationVectorSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-            accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
-            magnetometer = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
-        }
-
         requestNeededPermissions();
         PrayerWidgetProvider.refreshAllWidgets(this);
+
+        new Thread(() -> PrayerWidgetProvider.getBuiltinDefaultAzanFile(getApplicationContext())).start();
 
         webView = findViewById(R.id.webview_prayers);
         WebSettings settings = webView.getSettings();
@@ -177,118 +154,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     protected void onResume() {
         super.onResume();
         PrayerWidgetProvider.refreshAllWidgets(this);
-        if (sensorManager != null) {
-            if (rotationVectorSensor != null) {
-                usingRotationVector = sensorManager.registerListener(
-                        this, rotationVectorSensor, SensorManager.SENSOR_DELAY_GAME
-                );
-            }
-            if (!usingRotationVector) {
-                if (accelerometer != null) {
-                    sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_GAME);
-                }
-                if (magnetometer != null) {
-                    sensorManager.registerListener(this, magnetometer, SensorManager.SENSOR_DELAY_GAME);
-                }
-            }
-        }
         if (webView != null) {
             webView.evaluateJavascript("if(window.onNativeResumed) window.onNativeResumed();", null);
-        }
-    }
-
-    @Override
-    protected void onPause() {
-        super.onPause();
-        if (sensorManager != null) {
-            sensorManager.unregisterListener(this);
-        }
-    }
-
-    private double getMagneticDeclination() {
-        try {
-            SharedPreferences prefs = getSharedPreferences(PrayerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
-            double lat = Double.longBitsToDouble(
-                    prefs.getLong("lat", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LAT))
-            );
-            double lng = Double.longBitsToDouble(
-                    prefs.getLong("lng", Double.doubleToRawLongBits(PrayerCalculator.DEFAULT_LNG))
-            );
-            GeomagneticField geo = new GeomagneticField(
-                    (float) lat, (float) lng, 0f, System.currentTimeMillis()
-            );
-            return geo.getDeclination();
-        } catch (Exception e) {
-            return 4.5; // متوسط الانحراف المغناطيسي في مصر
-        }
-    }
-
-    @Override
-    public void onSensorChanged(SensorEvent event) {
-        if (webView == null) return;
-
-        float[] rotationMatrix = new float[9];
-        boolean matrixReady = false;
-
-        if (event.sensor.getType() == Sensor.TYPE_ROTATION_VECTOR) {
-            SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values);
-            matrixReady = true;
-        } else if (event.sensor.getType() == Sensor.TYPE_ACCELEROMETER) {
-            final float alpha = 0.15f;
-            if (!hasAccel) {
-                System.arraycopy(event.values, 0, filteredAccel, 0, 3);
-                hasAccel = true;
-            } else {
-                for (int i = 0; i < 3; i++) {
-                    filteredAccel[i] += alpha * (event.values[i] - filteredAccel[i]);
-                }
-            }
-        } else if (event.sensor.getType() == Sensor.TYPE_MAGNETIC_FIELD) {
-            final float alpha = 0.15f;
-            if (!hasMag) {
-                System.arraycopy(event.values, 0, filteredMag, 0, 3);
-                hasMag = true;
-            } else {
-                for (int i = 0; i < 3; i++) {
-                    filteredMag[i] += alpha * (event.values[i] - filteredMag[i]);
-                }
-            }
-        }
-
-        if (!matrixReady && hasAccel && hasMag) {
-            float[] inc = new float[9];
-            matrixReady = SensorManager.getRotationMatrix(rotationMatrix, inc, filteredAccel, filteredMag);
-        }
-
-        if (matrixReady) {
-            long now = System.currentTimeMillis();
-            if (now - lastCompassPushMillis < 50L) return;
-            lastCompassPushMillis = now;
-
-            // حساب الاتجاه المقاوم للميلان (Tilt-compensated azimuth)
-            double azimuthRad;
-            if (Math.abs(rotationMatrix[8]) > 0.65f) {
-                // الهاتف في وضع أفقي: إسقاط الحافة العلوية للهاتف (محور Y)
-                azimuthRad = Math.atan2(rotationMatrix[1], rotationMatrix[4]);
-            } else {
-                // الهاتف مائل بزاوية حادة: إسقاط ظهر الهاتف (-محور Z)
-                azimuthRad = Math.atan2(-rotationMatrix[2], -rotationMatrix[5]);
-            }
-
-            double magneticHeading = Math.toDegrees(azimuthRad);
-            double trueHeading = (magneticHeading + getMagneticDeclination() + 360.0) % 360.0;
-
-            String js = String.format(Locale.US,
-                    "if(window.onNativeCompass) window.onNativeCompass(%.2f, %d);",
-                    trueHeading, sensorAccuracy);
-            webView.evaluateJavascript(js, null);
-        }
-    }
-
-    @Override
-    public void onAccuracyChanged(Sensor sensor, int accuracy) {
-        if (sensor.getType() == Sensor.TYPE_ROTATION_VECTOR || sensor.getType() == Sensor.TYPE_MAGNETIC_FIELD) {
-            sensorAccuracy = accuracy;
         }
     }
 
@@ -413,6 +280,21 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         public boolean hasCustomAzanFile() {
             File f = PrayerWidgetProvider.getSavedAzanFile(appContext);
             return f.exists() && f.length() > 4096;
+        }
+
+        @JavascriptInterface
+        public void restoreDefaultAzan() {
+            File f = PrayerWidgetProvider.getSavedAzanFile(appContext);
+            if (f.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+            }
+            runOnUiThread(() -> {
+                Toast.makeText(MainActivity.this, "تم تفعيل صوت الأذان الأساسي المدمج ✓", Toast.LENGTH_SHORT).show();
+                if (webView != null) {
+                    webView.evaluateJavascript("if(window.onAzanFileUpdated) window.onAzanFileUpdated();", null);
+                }
+            });
         }
 
         @JavascriptInterface

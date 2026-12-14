@@ -1,1 +1,1 @@
-# ProGuard rules for AzanBeniSuef Pro v6
+# ProGuard rules for MawaqitAlSalah Pro
